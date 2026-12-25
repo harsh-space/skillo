@@ -2,6 +2,7 @@ import networkx as nx
 from typing import List, Dict, Any, Set
 from app.services.db import db
 from app.models.schemas import RoadmapStep, ResourceInfo
+from app.services.resource_ranker import rank_resources_for_skill
 
 
 def build_prerequisite_graph() -> nx.DiGraph:
@@ -101,11 +102,18 @@ def generate_learning_path(
                 pred_name = skill_map.get(pred, {}).get("name", pred)
                 direct_prereqs.append(pred_name)
 
-        # Select best primary resource
+        # Select highest-ranked verified catalog resource (ADR-0003)
         res_list = resources_by_skill.get(s_id, [])
-        primary_res = next((r for r in res_list if not r.get("is_remedial") and r.get("type") == "course"), None)
-        if not primary_res and res_list:
-            primary_res = res_list[0]
+        step_gap_score = gap_scores.get(s_name, gap_scores.get(s_id, 0.0))
+        ranked_res = rank_resources_for_skill(
+            res_list,
+            skill_name=s_name,
+            skill_desc=s_data.get("description", ""),
+            gap_score=step_gap_score,
+            prefer_remedial=False,
+            preferred_type="course",
+        )
+        primary_res = ranked_res[0] if ranked_res else None
         
         if primary_res:
             res_info = ResourceInfo(

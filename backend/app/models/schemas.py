@@ -28,6 +28,9 @@ class GoalParseResponse(BaseModel):
     target_role_id: str
     target_skills: List[str]
     parsed_intent: Optional[str] = None
+    confidence: Optional[float] = None
+    is_ambiguous: bool = False
+    model_used: Optional[str] = None
 
 
 class ResourceInfo(BaseModel):
@@ -58,6 +61,8 @@ class GapSkillDetail(BaseModel):
     similarity_score: float
     status: str  # missing | matched
     closest_matched_skill: Optional[str] = None
+    match_tier: Optional[str] = None  # exact_or_alias | dense_semantic | partial_match | tfidf | gap
+    is_partial_match: bool = False
 
 
 class GapSummary(BaseModel):

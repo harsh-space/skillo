@@ -254,25 +254,30 @@ The current deployed version establishes the full end-to-end product foundation:
 
 ---
 
-### Phase 2 — Planned Improvements
+### Phase 2 — v2.0 Core Upgrades (Implemented)
 
-Phase 2 upgrades the algorithmic intelligence of the system while maintaining zero-hallucination guarantees and strict roadmap safety. Full technical specifications are in [`docs/v2-planning/`](docs/v2-planning/).
+Phase 2 upgrades the algorithmic intelligence of the system while maintaining zero-hallucination guarantees, strict roadmap safety, and full offline TF-IDF fallback. Full technical specifications are in [`docs/v2-planning/`](docs/v2-planning/) and ADRs are in [`docs/adr/`](docs/adr/).
 
-#### 1. Dense Semantic Goal Classifier
-Replace TF-IDF n-gram matching with a lightweight **Sentence Transformer model** (`all-MiniLM-L6-v2`) for intent classification. Precomputed role embedding vectors deliver deep contextual understanding of synonym-heavy and multi-clause goals.
-- **Target**: Goal classification accuracy ≥ 90% (up from 76.7%).
-- **Constraint**: Latency budget remains < 25ms on CPU.
+1. **Dense Semantic Goal Classifier** (`backend/app/services/embedding_service.py`, `goal_parser.py`) — Uses cached local `sentence-transformers` (`all-MiniLM-L6-v2`) embeddings with confidence and ambiguity detection (`is_ambiguous`, `confidence`, `model_used`), falling back to TF-IDF if unavailable.
+2. **3-Tier Hybrid Skill Gap Matcher** (`backend/app/services/gap_analysis.py`) — Tier 1 Exact/Alias (`kubernetes`, `k8s`, `postgres`, etc.) → Tier 2 Dense Cosine (`≥ 0.78`) → Tier 3 Calibrated Partial Match (`0.48–0.77`, flagged `is_partial_match=True` without auto-passing level gaps like `Python (basic)` vs `Python (advanced)`).
+3. **Constrained Multi-Factor Resource Ranker** (`backend/app/services/resource_ranker.py`) — Ranks verified seed catalog entries by relevance, difficulty alignment, type/quality weight, and format preference (100% valid catalog URLs).
+4. **Grounded AI Boundary** — The prerequisite graph, skill node ordering, and resource assignments remain strictly deterministic; LLMs are never in the critical recommendation path.
 
-#### 2. Hybrid Skill Gap Matching
-Introduce a **3-tier matching pipeline** (Exact Token → Dense Cosine Similarity → Calibrated Partial Match) to accurately resolve skill synonyms, naming variants (e.g., `Kubernetes` vs its full taxonomy label), and adjacent competencies (`PARTIAL_MATCH` pairs) that exact string matching misses.
-- **Target**: Binary Skill Gap F1 ≥ 0.95 (Recall 1.00, up from v1.1 F1: 0.947 / Recall: 0.900) plus calibrated scoring on the 10 `PARTIAL_MATCH` synonym pairs.
+**v1.1 → v2.0 Benchmark Comparison** (from `evaluation/results/v1.1_baseline_results.json` and `evaluation/results/v2_baseline_results.json`):
 
-#### 3. Constrained Multi-Factor Resource Ranker
-Replace static skill-to-resource dictionary lookup with a **scored ranking algorithm** that weights semantic relevance, difficulty alignment to the learner's level, and resource quality — while strictly drawing only from the verified seed catalog.
-- **Target**: Zero hallucinated or invalid resource URLs (maintained at 100%).
+<div align="center">
 
-#### 4. Grounded AI Narrative Synthesis
-Define a **strict LLM boundary**: the prerequisite graph, skill node ordering, and resource assignments are computed deterministically. The LLM is only invoked to synthesize motivational coaching descriptions and practical project suggestions on top of the fixed structure.
-- **Target**: 0% ungrounded skills or hallucinated nodes in any generated roadmap.
+| Metric | v1.1 (TF-IDF) | v2.0 (MiniLM + Hybrid) | Gate | Status |
+| :--- | ---: | ---: | ---: | :---: |
+| Goal Classification Accuracy | 76.7% (23/30) | **93.3% (28/30)** | ≥ 90.0% | PASS |
+| Goal Classification Macro F1 | 0.774 | **0.924** | ≥ 0.900 | PASS |
+| Goal Classification Latency (P50 / P95) | 9.7 ms / 18.5 ms | **9.13 ms / 11.97 ms** | < 25 / < 50 ms | PASS |
+| Skill Gap Precision / Recall / F1 (14 binary pairs) | 1.000 / 0.900 / 0.947 | **1.000 / 1.000 / 1.000** | ≥ 0.950 | PASS |
+| Partial-Match Detection (10 adjacent pairs) | N/A | **5/10 flagged** | Calibrated tier | PASS |
+| Roadmap DAG Invariant Violations | 0 | **0** | 0 | PASS |
+| Invalid Catalog Resource URLs | 0 | **0** (100% valid) | 0 | PASS |
+| Roadmap Generation Latency (P50) | 36.3 ms | **11.29 ms** | < 20 ms | PASS |
 
-See [`docs/v2-planning/success-criteria.md`](docs/v2-planning/success-criteria.md) for the full quantitative gate checklist required before Phase 2 ships.
+</div>
+
+See [`docs/v2-planning/success-criteria.md`](docs/v2-planning/success-criteria.md) for the full quantitative gate checklist.

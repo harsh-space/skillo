@@ -1,0 +1,342 @@
+{
+  "model": "sentence-transformers/all-MiniLM-L6-v2",
+  "model_load_ms": 663.2,
+  "experiment_1_goal_classification": {
+    "total": 30,
+    "correct": 28,
+    "accuracy": 0.9333,
+    "macro_precision": 0.9345,
+    "macro_recall": 0.9306,
+    "macro_f1": 0.9244,
+    "per_role": {
+      "role_ai_engineer": {
+        "tp": 6,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.8571,
+        "recall": 1.0,
+        "f1": 0.9231
+      },
+      "role_backend_developer": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "role_devops_engineer": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.75,
+        "f1": 0.8571
+      },
+      "role_frontend_developer": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "role_fullstack_developer": {
+        "tp": 3,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.75,
+        "recall": 1.0,
+        "f1": 0.8571
+      },
+      "role_ml_engineer": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.8333,
+        "f1": 0.9091
+      }
+    },
+    "p50_latency_ms": 11.65,
+    "p95_latency_ms": 15.63,
+    "results": [
+      {
+        "query": "I want to become a backend developer building APIs and servers",
+        "type": "clear",
+        "expected": "role_backend_developer",
+        "predicted": "role_backend_developer",
+        "score": 0.7181,
+        "status": "PASS",
+        "latency_ms": 14.14
+      },
+      {
+        "query": "I want to learn database design, SQL, and FastAPI services",
+        "type": "clear",
+        "expected": "role_backend_developer",
+        "predicted": "role_backend_developer",
+        "score": 0.5197,
+        "status": "PASS",
+        "latency_ms": 11.54
+      },
+      {
+        "query": "I want to build REST services and write server-side Python code",
+        "type": "clear",
+        "expected": "role_backend_developer",
+        "predicted": "role_backend_developer",
+        "score": 0.4983,
+        "status": "PASS",
+        "latency_ms": 10.93
+      },
+      {
+        "query": "I want to develop backend systems with authentication and Docker deployments",
+        "type": "clear",
+        "expected": "role_backend_developer",
+        "predicted": "role_backend_developer",
+        "score": 0.6201,
+        "status": "PASS",
+        "latency_ms": 9.35
+      },
+      {
+        "query": "I want to become a frontend engineer with React and CSS",
+        "type": "clear",
+        "expected": "role_frontend_developer",
+        "predicted": "role_frontend_developer",
+        "score": 0.6588,
+        "status": "PASS",
+        "latency_ms": 8.5
+      },
+      {
+        "query": "I want to design responsive user interfaces and modern web applications",
+        "type": "clear",
+        "expected": "role_frontend_developer",
+        "predicted": "role_frontend_developer",
+        "score": 0.471,
+        "status": "PASS",
+        "latency_ms": 12.6
+      },
+      {
+        "query": "I want to build beautiful websites using JavaScript, TypeScript, and Next.js",
+        "type": "clear",
+        "expected": "role_frontend_developer",
+        "predicted": "role_frontend_developer",
+        "score": 0.5394,
+        "status": "PASS",
+        "latency_ms": 12.01
+      },
+      {
+        "query": "I want to become an AI engineer building LLMs and RAG agents",
+        "type": "clear",
+        "expected": "role_ai_engineer",
+        "predicted": "role_ai_engineer",
+        "score": 0.7079,
+        "status": "PASS",
+        "latency_ms": 11.85
+      },
+      {
+        "query": "I want to build generative AI solutions and prompt pipelines",
+        "type": "clear",
+        "expected": "role_ai_engineer",
+        "predicted": "role_ai_engineer",
+        "score": 0.3887,
+        "status": "PASS",
+        "latency_ms": 13.04
+      },
+      {
+        "query": "I want to work with large language models and vector databases for AI applications",
+        "type": "clear",
+        "expected": "role_ai_engineer",
+        "predicted": "role_ai_engineer",
+        "score": 0.4002,
+        "status": "PASS",
+        "latency_ms": 11.76
+      },
+      {
+        "query": "I want to build machine learning models and train neural networks",
+        "type": "clear",
+        "expected": "role_ml_engineer",
+        "predicted": "role_ml_engineer",
+        "score": 0.4811,
+        "status": "PASS",
+        "latency_ms": 9.82
+      },
+      {
+        "query": "I want to work in data science, predictive modeling, and deep learning",
+        "type": "clear",
+        "expected": "role_ml_engineer",
+        "predicted": "role_ml_engineer",
+        "score": 0.6424,
+        "status": "PASS",
+        "latency_ms": 13.52
+      },
+      {
+        "query": "I want to become a devops engineer managing cloud and kubernetes",
+        "type": "clear",
+        "expected": "role_devops_engineer",
+        "predicted": "role_devops_engineer",
+        "score": 0.6685,
+        "status": "PASS",
+        "latency_ms": 15.63
+      },
+      {
+        "query": "I want to set up CI/CD pipelines, terraform infrastructure, and docker",
+        "type": "clear",
+        "expected": "role_devops_engineer",
+        "predicted": "role_devops_engineer",
+        "score": 0.4928,
+        "status": "PASS",
+        "latency_ms": 13.73
+      },
+      {
+        "query": "I want to be a fullstack developer creating complete end to end apps",
+        "type": "clear",
+        "expected": "role_fullstack_developer",
+        "predicted": "role_fullstack_developer",
+        "score": 0.5545,
+        "status": "PASS",
+        "latency_ms": 11.37
+      },
+      {
+        "query": "I want to master MERN stack and frontend plus backend development",
+        "type": "clear",
+        "expected": "role_fullstack_developer",
+        "predicted": "role_fullstack_developer",
+        "score": 0.6262,
+        "status": "PASS",
+        "latency_ms": 10.55
+      },
+      {
+        "query": "I want to code APIs",
+        "type": "short",
+        "expected": "role_backend_developer",
+        "predicted": "role_backend_developer",
+        "score": 0.4036,
+        "status": "PASS",
+        "latency_ms": 8.37
+      },
+      {
+        "query": "machine learning career",
+        "type": "short",
+        "expected": "role_ml_engineer",
+        "predicted": "role_ml_engineer",
+        "score": 0.6895,
+        "status": "PASS",
+        "latency_ms": 8.45
+      },
+      {
+        "query": "devops",
+        "type": "short",
+        "expected": "role_devops_engineer",
+        "predicted": "role_devops_engineer",
+        "score": 0.6554,
+        "status": "PASS",
+        "latency_ms": 8.61
+      },
+      {
+        "query": "AI and deep learning stuff",
+        "type": "short",
+        "expected": "role_ai_engineer",
+        "predicted": "role_ai_engineer",
+        "score": 0.5409,
+        "status": "PASS",
+        "latency_ms": 9.53
+      },
+      {
+        "query": "fruntend develper with reeact and nexxt.js",
+        "type": "typo",
+        "expected": "role_frontend_developer",
+        "predicted": "role_frontend_developer",
+        "score": 0.2572,
+        "status": "PASS",
+        "latency_ms": 14.31
+      },
+      {
+        "query": "i wana do bacend develoment with python and apis",
+        "type": "typo",
+        "expected": "role_backend_developer",
+        "predicted": "role_backend_developer",
+        "score": 0.483,
+        "status": "PASS",
+        "latency_ms": 13.16
+      },
+      {
+        "query": "mchine lerning engineerng",
+        "type": "typo",
+        "expected": "role_ml_engineer",
+        "predicted": "role_ai_engineer",
+        "score": 0.3442,
+        "status": "FAIL",
+        "latency_ms": 11.82
+      },
+      {
+        "query": "I want to build web apps using containerization, microservices, and automation pipelines",
+        "type": "synonym",
+        "expected": "role_devops_engineer",
+        "predicted": "role_fullstack_developer",
+        "score": 0.5528,
+        "status": "FAIL",
+        "latency_ms": 14.27
+      },
+      {
+        "query": "I want to work with neural networks and statistical modeling",
+        "type": "synonym",
+        "expected": "role_ml_engineer",
+        "predicted": "role_ml_engineer",
+        "score": 0.4668,
+        "status": "PASS",
+        "latency_ms": 9.87
+      },
+      {
+        "query": "I want to build chatbots and intelligent agents using transformer models",
+        "type": "synonym",
+        "expected": "role_ai_engineer",
+        "predicted": "role_ai_engineer",
+        "score": 0.3938,
+        "status": "PASS",
+        "latency_ms": 11.28
+      },
+      {
+        "query": "I want to create component-based UIs with state management and routing",
+        "type": "synonym",
+        "expected": "role_frontend_developer",
+        "predicted": "role_frontend_developer",
+        "score": 0.2156,
+        "status": "PASS",
+        "latency_ms": 11.96
+      },
+      {
+        "query": "I know React, TypeScript, Node.js, Python, SQL, Docker, Kubernetes, TensorFlow, and LangChain and want to learn everything",
+        "type": "overspecified",
+        "expected": "role_fullstack_developer",
+        "predicted": "role_fullstack_developer",
+        "score": 0.5971,
+        "status": "PASS",
+        "latency_ms": 16.35
+      },
+      {
+        "query": "I have 5 years of Python experience and want to learn ML",
+        "type": "experience_context",
+        "expected": "role_ml_engineer",
+        "predicted": "role_ml_engineer",
+        "score": 0.4554,
+        "status": "PASS",
+        "latency_ms": 11.28
+      },
+      {
+        "query": "I am a junior developer wanting to transition into AI",
+        "type": "experience_context",
+        "expected": "role_ai_engineer",
+        "predicted": "role_ai_engineer",
+        "score": 0.5258,
+        "status": "PASS",
+        "latency_ms": 10.78
+      }
+    ]
+  },
+  "experiment_2_best_threshold_pure_dense": {
+    "tau": 0.65,
+    "precision": 0.9091,
+    "recall": 1.0,
+    "f1": 0.9524
+  }
+}

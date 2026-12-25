@@ -1,9 +1,97 @@
 from typing import List, Dict, Any, Optional
+import re
 import numpy as np
 from app.services.db import db
 from app.models.schemas import GapSummary, GapSkillDetail
+from app.services.embedding_service import encode_texts, get_cached_embeddings, cosine_similarity
 
 SIMILARITY_THRESHOLD = 0.60
+DENSE_MATCH_THRESHOLD = 0.78
+DENSE_PARTIAL_THRESHOLD = 0.48
+
+# Tier 1 domain synonym / shorthand alias map (ADR-0002)
+_SKILL_ALIASES: Dict[str, str] = {
+    "k8s": "kubernetes & orchestration",
+    "kubernetes": "kubernetes & orchestration",
+    "docker": "docker & containers",
+    "containers": "docker & containers",
+    "containerization": "docker & containers",
+    "postgres": "postgresql",
+    "psql": "postgresql",
+    "sql": "sql & relational databases",
+    "relational databases": "sql & relational databases",
+    "mongo": "mongodb & nosql",
+    "mongodb": "mongodb & nosql",
+    "nosql": "mongodb & nosql",
+    "js": "javascript",
+    "es6": "javascript",
+    "ts": "typescript",
+    "py": "python (basic)",
+    "python": "python (basic)",
+    "git": "git & github",
+    "github": "git & github",
+    "cicd": "ci/cd pipelines",
+    "ci/cd": "ci/cd pipelines",
+    "linux": "linux & bash scripting",
+    "bash": "linux & bash scripting",
+    "shell": "linux & bash scripting",
+    "redis": "redis & caching",
+    "aws": "cloud basics (aws / gcp)",
+    "gcp": "cloud basics (aws / gcp)",
+    "cloud": "cloud basics (aws / gcp)",
+    "jwt": "authentication & jwt",
+    "oauth": "authentication & jwt",
+    "auth": "authentication & jwt",
+    "authentication": "authentication & jwt",
+    "pandas": "data analysis & pandas",
+    "ml": "machine learning fundamentals",
+    "machine learning": "machine learning fundamentals",
+    "pytorch": "deep learning & pytorch",
+    "tensorflow": "deep learning & pytorch",
+    "deep learning": "deep learning & pytorch",
+    "rag": "llm applications & rag systems",
+    "llm": "llm applications & rag systems",
+    "llms": "llm applications & rag systems",
+    "langchain": "llm applications & rag systems",
+    "vector db": "vector databases & embeddings",
+    "vector database": "vector databases & embeddings",
+    "vector databases": "vector databases & embeddings",
+    "rest": "rest apis",
+    "rest api": "rest apis",
+    "restful api": "rest apis",
+    "nextjs": "next.js",
+    "nodejs": "node.js",
+    "node": "node.js",
+    "orm": "orms & query builders",
+    "sqlalchemy": "orms & query builders",
+    "prisma": "orms & query builders",
+    "owasp": "web security & owasp",
+    "dsa": "data structures & algorithms",
+    "testing": "unit & integration testing",
+    "pytest": "unit & integration testing",
+    "jest": "unit & integration testing",
+    "monitoring": "monitoring & observability",
+    "prometheus": "monitoring & observability",
+    "grafana": "monitoring & observability",
+}
+
+
+def _normalize_skill(text: str) -> str:
+    """Lowercase, trim, and normalize whitespace/punctuation for Tier-1 matching."""
+    cleaned = re.sub(r"\s+", " ", text.lower().strip())
+    return cleaned
+
+
+def _tier1_exact_or_alias_match(learner_skill: str, req_name: str, req_id: str) -> bool:
+    """Return True if learner_skill matches req_name via exact string or domain alias."""
+    ls = _normalize_skill(learner_skill)
+    rn = _normalize_skill(req_name)
+    if ls == rn or ls == _normalize_skill(req_id):
+        return True
+    alias_target = _SKILL_ALIASES.get(ls)
+    if alias_target and alias_target == rn:
+        return True
+    return False
 
 # Lightweight Semantic Vectorizer (under 30MB RAM footprint)
 _vectorizer: Any = None
@@ -92,14 +180,17 @@ def run_gap_analysis(
 ) -> GapSummary:
     """
     Compares learner's current skills against target role required skills using
-    TF-IDF character n-gram feature vectors and cosine similarity matrix.
+    the v2 3-tier hybrid matching pipeline (ADR-0002):
+      Tier 1: Exact normalized match / curated domain alias dictionary
+      Tier 2: Dense MiniLM cosine similarity (>= DENSE_MATCH_THRESHOLD)
+      Tier 3: Calibrated partial-match band ([DENSE_PARTIAL_THRESHOLD, DENSE_MATCH_THRESHOLD))
+    Falls back to character n-gram TF-IDF when dense embeddings are unavailable.
     """
     role = db.get_document("roles", target_role_id)
     if not role:
-        # Try finding role by name or fallback to first role
         roles = db.list_documents("roles")
         role = next((r for r in roles if str(r.get("name", "")).lower() == target_role_id.lower()), roles[0] if roles else None)
-    
+
     if not role:
         return GapSummary(missing_skills=[], matched_skills=[], details=[])
 
@@ -108,66 +199,110 @@ def run_gap_analysis(
     skill_by_name = {str(s.get("name", "")).lower(): s for s in all_skills}
 
     required_skill_ids = role.get("required_skills", [])
-    model = get_embedding_model()
-    has_encoder = model != "fallback" and (hasattr(model, "encode") or hasattr(model, "transform"))
 
-    # Pre-encode learner current skills
+    # Build cached dense embeddings for required skills & current skills
+    req_ids_str = [str(rid) for rid in required_skill_ids]
+    req_texts = [
+        f"{skill_by_id.get(rid, {}).get('name', rid)}: {skill_by_id.get(rid, {}).get('description', '')}"
+        for rid in req_ids_str
+    ]
+    req_dense_embs = get_cached_embeddings(f"role_skills_{role.get('role_id', target_role_id)}", req_ids_str, req_texts)
+
+    curr_texts = [
+        f"{skill_by_name[cs.lower()]['name']}: {skill_by_name[cs.lower()].get('description', '')}"
+        if cs.lower() in skill_by_name else cs
+        for cs in current_skills
+    ]
+    curr_dense_embs = encode_texts(curr_texts) if (req_dense_embs is not None and current_skills) else None
+    use_dense = req_dense_embs is not None and curr_dense_embs is not None
+
+    # Prepare TF-IDF fallback only if dense embeddings are unavailable
+    model = None
+    has_encoder = False
     current_embeddings = []
-    if has_encoder and current_skills:
-        for cs in current_skills:
-            # Find description if known
-            s_obj = skill_by_name.get(cs.lower())
-            desc = s_obj.get("description", "") if s_obj else ""
-            emb = get_skill_embedding(cs, desc)
-            if emb is not None:
-                current_embeddings.append((cs, emb))
+    if not use_dense:
+        model = get_embedding_model()
+        has_encoder = model != "fallback" and (hasattr(model, "encode") or hasattr(model, "transform"))
+        if has_encoder and current_skills:
+            for cs in current_skills:
+                s_obj = skill_by_name.get(cs.lower())
+                desc = s_obj.get("description", "") if s_obj else ""
+                emb = get_skill_embedding(cs, desc)
+                if emb is not None:
+                    current_embeddings.append((cs, emb))
 
     matched_skills: List[str] = []
     missing_skills: List[str] = []
     details: List[GapSkillDetail] = []
 
-    for req_id in required_skill_ids:
-        req_obj = skill_by_id.get(str(req_id), {"name": str(req_id), "description": ""})
-        req_name = str(req_obj.get("name", str(req_id)))
+    for idx, req_id in enumerate(req_ids_str):
+        req_obj = skill_by_id.get(req_id, {"name": req_id, "description": ""})
+        req_name = str(req_obj.get("name", req_id))
         req_desc = str(req_obj.get("description", ""))
 
         best_sim = 0.0
         best_match_skill: Optional[str] = None
+        match_tier = "gap"
+        is_matched = False
+        is_partial = False
 
-        if not current_skills:
-            best_sim = 0.0
-        elif has_encoder and current_embeddings:
-            req_emb = get_skill_embedding(req_name, req_desc)
-            if req_emb is not None:
-                for cs_name, cs_emb in current_embeddings:
-                    sim = _compute_cosine_similarity(req_emb, cs_emb)
-                    if cs_name.lower() == req_name.lower():
-                        sim = 1.0
-
+        if current_skills:
+            # Tier 1: Exact normalized / domain alias match
+            tier1_hit = next(
+                (cs for cs in current_skills if _tier1_exact_or_alias_match(cs, req_name, req_id)),
+                None,
+            )
+            if tier1_hit is not None:
+                best_sim = 1.0
+                best_match_skill = tier1_hit
+                match_tier = "exact_or_alias"
+                is_matched = True
+            elif use_dense:
+                # Tier 2 & 3: Dense MiniLM cosine similarity
+                req_vec = req_dense_embs[idx]
+                sims = np.clip(curr_dense_embs @ req_vec, 0.0, 1.0)
+                best_c_idx = int(np.argmax(sims))
+                best_sim = float(sims[best_c_idx])
+                best_match_skill = current_skills[best_c_idx]
+                if best_sim >= DENSE_MATCH_THRESHOLD:
+                    match_tier = "dense_semantic"
+                    is_matched = True
+                elif best_sim >= DENSE_PARTIAL_THRESHOLD:
+                    match_tier = "partial_match"
+                    is_partial = True
+            elif has_encoder and current_embeddings:
+                req_emb = get_skill_embedding(req_name, req_desc)
+                if req_emb is not None:
+                    for cs_name, cs_emb in current_embeddings:
+                        sim = _compute_cosine_similarity(req_emb, cs_emb)
+                        if sim > best_sim:
+                            best_sim = sim
+                            best_match_skill = cs_name
+                is_matched = best_sim >= threshold
+                match_tier = "tfidf" if is_matched else "gap"
+            else:
+                for cs_name in current_skills:
+                    sim = _fallback_similarity(req_name, cs_name)
                     if sim > best_sim:
                         best_sim = sim
                         best_match_skill = cs_name
-        else:
-            for cs_name in current_skills:
-                sim = _fallback_similarity(req_name, cs_name)
-                if sim > best_sim:
-                    best_sim = sim
-                    best_match_skill = cs_name
+                is_matched = best_sim >= threshold
+                match_tier = "fallback" if is_matched else "gap"
 
-        is_matched = best_sim >= threshold
         status = "matched" if is_matched else "missing"
-
         if is_matched:
             matched_skills.append(req_name)
         else:
             missing_skills.append(req_name)
 
         details.append(GapSkillDetail(
-            skill_id=str(req_id),
+            skill_id=req_id,
             name=req_name,
             similarity_score=round(float(best_sim), 3),
             status=status,
-            closest_matched_skill=best_match_skill if best_sim > 0.3 else None
+            closest_matched_skill=best_match_skill if best_sim > 0.3 else None,
+            match_tier=match_tier,
+            is_partial_match=is_partial,
         ))
 
     return GapSummary(
