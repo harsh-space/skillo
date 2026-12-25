@@ -2,10 +2,10 @@
 Skillo AI v2 — Compact Dense Embedding Service (ADR-0001)
 =========================================================
 
-Provides cached local Sentence Transformer embeddings (`all-MiniLM-L6-v2`)
-for goal intent classification, hybrid skill gap analysis, and constrained
-resource ranking. Gracefully reports unavailable when sentence-transformers
-cannot be loaded so callers can fall back to TF-IDF.
+Provides cached local `all-MiniLM-L6-v2` embeddings with a low-memory priority order:
+  1. Primary: `fastembed` (ONNX Runtime, zero PyTorch — fits 512 MB free tiers like Render)
+  2. Secondary: `sentence-transformers` (PyTorch fallback when installed locally)
+  3. Final fallback: returns None so callers seamlessly fall back to TF-IDF
 """
 
 import logging
@@ -17,20 +17,35 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
-MODEL_NAME = os.getenv("SKILLO_EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+FASTEMBED_MODEL = os.getenv(
+    "SKILLO_EMBEDDING_MODEL",
+    "sentence-transformers/all-MiniLM-L6-v2",
+)
+ST_MODEL = os.getenv("SKILLO_ST_MODEL", "all-MiniLM-L6-v2")
 
 _lock = threading.Lock()
 _model: Any = None
+_model_kind: Optional[str] = None  # "fastembed" | "sentence_transformers" | None
 _load_attempted = False
 _backend_name = "unavailable"
 
-# Simple in-memory vector cache keyed by (namespace, signature)
+# Simple in-memory vector cache keyed by namespace -> (signature, keys, matrix)
 _vector_cache: Dict[str, Tuple[str, List[str], np.ndarray]] = {}
 
 
+def _l2_normalize(matrix: np.ndarray) -> np.ndarray:
+    """L2-normalize rows of a 2D float32 array safely."""
+    arr = np.asarray(matrix, dtype=np.float32)
+    if arr.ndim == 1:
+        arr = arr.reshape(1, -1)
+    norms = np.linalg.norm(arr, axis=1, keepdims=True)
+    norms = np.where(norms == 0.0, 1.0, norms)
+    return arr / norms
+
+
 def get_dense_model() -> Any:
-    """Lazily load `all-MiniLM-L6-v2` (prefers offline local cache first)."""
-    global _model, _load_attempted, _backend_name
+    """Lazily load ONNX `fastembed` first, then `sentence-transformers` if present."""
+    global _model, _model_kind, _load_attempted, _backend_name
     if _load_attempted:
         return _model
 
@@ -42,31 +57,50 @@ def get_dense_model() -> Any:
         if os.getenv("SKILLO_DISABLE_DENSE_EMBEDDINGS", "0") == "1":
             logger.info("[EmbeddingService] Dense embeddings disabled via env flag.")
             _model = None
+            _model_kind = None
             _backend_name = "disabled"
             return None
 
+        # 1. Primary: fastembed (ONNX Runtime, zero PyTorch)
+        try:
+            from fastembed import TextEmbedding
+
+            cache_dir = os.getenv("FASTEMBED_CACHE_PATH")
+            kwargs: Dict[str, Any] = {"model_name": FASTEMBED_MODEL}
+            if cache_dir:
+                kwargs["cache_dir"] = cache_dir
+            _model = TextEmbedding(**kwargs)
+            _model_kind = "fastembed"
+            _backend_name = f"fastembed:{FASTEMBED_MODEL}"
+            logger.info("[EmbeddingService] Loaded %s via fastembed (ONNX).", FASTEMBED_MODEL)
+            return _model
+        except Exception as exc:
+            logger.info("[EmbeddingService] fastembed unavailable (%s); trying sentence-transformers.", exc)
+
+        # 2. Secondary: sentence-transformers (PyTorch, local cache preferred)
         try:
             from sentence_transformers import SentenceTransformer
 
-            # Try local cache first for fast, zero-network startup
             try:
-                _model = SentenceTransformer(MODEL_NAME, local_files_only=True)
-                _backend_name = f"sentence-transformers:{MODEL_NAME}"
-                logger.info("[EmbeddingService] Loaded %s from local cache.", MODEL_NAME)
+                _model = SentenceTransformer(ST_MODEL, local_files_only=True)
+                _model_kind = "sentence_transformers"
+                _backend_name = f"sentence-transformers:{ST_MODEL}"
+                logger.info("[EmbeddingService] Loaded %s from local cache.", ST_MODEL)
             except Exception:
-                # Only allow online download if offline flags aren't forced
                 if os.getenv("HF_HUB_OFFLINE") == "1" or os.getenv("TRANSFORMERS_OFFLINE") == "1":
                     raise
-                _model = SentenceTransformer(MODEL_NAME)
-                _backend_name = f"sentence-transformers:{MODEL_NAME}"
-                logger.info("[EmbeddingService] Loaded %s.", MODEL_NAME)
+                _model = SentenceTransformer(ST_MODEL)
+                _model_kind = "sentence_transformers"
+                _backend_name = f"sentence-transformers:{ST_MODEL}"
+                logger.info("[EmbeddingService] Loaded %s.", ST_MODEL)
+            return _model
         except Exception as exc:
             logger.warning(
-                "[EmbeddingService] Could not load %s (%s). Falling back to TF-IDF.",
-                MODEL_NAME,
+                "[EmbeddingService] Could not load dense model (%s). Falling back to TF-IDF.",
                 exc,
             )
             _model = None
+            _model_kind = None
             _backend_name = "fallback_tfidf"
 
     return _model
@@ -84,8 +118,11 @@ def encode_texts(texts: List[str]) -> Optional[np.ndarray]:
     if model is None or not texts:
         return None
     try:
+        if _model_kind == "fastembed":
+            vecs = list(model.embed(texts))
+            return _l2_normalize(np.asarray(vecs, dtype=np.float32))
         vecs = model.encode(texts, normalize_embeddings=True)
-        return np.asarray(vecs, dtype=np.float32)
+        return _l2_normalize(np.asarray(vecs, dtype=np.float32))
     except Exception as exc:
         logger.warning("[EmbeddingService] Encoding failed: %s", exc)
         return None
