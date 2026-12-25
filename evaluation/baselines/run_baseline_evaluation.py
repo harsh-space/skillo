@@ -58,10 +58,16 @@ def run_goal_classification_benchmark():
     # Only evaluate cases with a single clear expected role
     clear_cases = [c for c in cases if isinstance(c.get("expected_role_id"), str) and c.get("expected_role_id")]
 
+    # Warm up TF-IDF vectorizer so cold-start init doesn't skew P50/P95
+    if clear_cases:
+        _semantic_embed_parse(clear_cases[0]["query"], roles, skills)
+
     correct = 0
     total = len(clear_cases)
     results = []
     latencies = []
+    role_ids = sorted({c["expected_role_id"] for c in clear_cases})
+    confusion = {exp: {pred: 0 for pred in role_ids} for exp in role_ids}
 
     for case in clear_cases:
         query = case["query"]
@@ -74,6 +80,8 @@ def run_goal_classification_benchmark():
         status = "PASS" if predicted_id == expected_id else "FAIL"
         if status == "PASS":
             correct += 1
+        if expected_id in confusion:
+            confusion[expected_id][predicted_id] = confusion[expected_id].get(predicted_id, 0) + 1
         results.append({
             "query": query,
             "type": case.get("type", "clear"),
@@ -84,19 +92,49 @@ def run_goal_classification_benchmark():
         })
         print(f"  [{status}] '{query[:60]}...' → {predicted_id}")
 
+    # Macro Precision / Recall / F1 across expected roles
+    per_role = {}
+    precisions, recalls, f1s = [], [], []
+    for rid in role_ids:
+        tp = confusion[rid].get(rid, 0)
+        fn = sum(v for k, v in confusion[rid].items() if k != rid)
+        fp = sum(confusion[other].get(rid, 0) for other in role_ids if other != rid)
+        p = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+        r = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+        f1 = 2 * p * r / (p + r) if (p + r) > 0 else 0.0
+        precisions.append(p)
+        recalls.append(r)
+        f1s.append(f1)
+        per_role[rid] = {
+            "tp": tp, "fp": fp, "fn": fn,
+            "precision": round(p, 4),
+            "recall": round(r, 4),
+            "f1": round(f1, 4),
+        }
+
+    macro_precision = sum(precisions) / len(precisions) if precisions else 0.0
+    macro_recall = sum(recalls) / len(recalls) if recalls else 0.0
+    macro_f1 = sum(f1s) / len(f1s) if f1s else 0.0
+
     accuracy = correct / total if total > 0 else 0.0
     p50 = statistics.median(latencies)
-    p95 = sorted(latencies)[int(0.95 * len(latencies))] if latencies else 0.0
+    p95_idx = min(int(0.95 * len(latencies)), len(latencies) - 1) if latencies else 0
+    p95 = sorted(latencies)[p95_idx] if latencies else 0.0
 
     summary = {
         "total": total,
         "correct": correct,
         "accuracy": round(accuracy, 4),
+        "macro_precision": round(macro_precision, 4),
+        "macro_recall": round(macro_recall, 4),
+        "macro_f1": round(macro_f1, 4),
         "p50_latency_ms": round(p50, 2),
         "p95_latency_ms": round(p95, 2),
+        "per_role_metrics": per_role,
+        "confusion_matrix": confusion,
         "results": results
     }
-    print(f"\n  → Accuracy: {correct}/{total} ({accuracy * 100:.1f}%)")
+    print(f"\n  → Accuracy: {correct}/{total} ({accuracy * 100:.1f}%) | Macro F1: {macro_f1:.3f}")
     print(f"  → Latency P50: {p50:.1f}ms  P95: {p95:.1f}ms")
     return summary
 
@@ -111,10 +149,20 @@ def run_skill_gap_benchmark():
     with open(DATASETS_DIR / "skill_gap_benchmark.json") as f:
         cases = json.load(f)
 
-    # Only evaluate exact MATCH / GAP cases (not PARTIAL_MATCH for now)
+    # Map each skill_id to a role that actually requires it
+    roles = db.list_documents("roles")
+    skill_to_role = {}
+    for role in roles:
+        rid = role["role_id"]
+        for sid in role.get("required_skills", []):
+            skill_to_role.setdefault(sid, rid)
+
+    # Evaluate exact MATCH / GAP binary cases
     binary_cases = [c for c in cases if c["expected_relationship"] in ("MATCH", "GAP")]
+    partial_cases = [c for c in cases if c["expected_relationship"] == "PARTIAL_MATCH"]
 
     tp = fp = tn = fn = 0
+    skipped = 0
     results = []
     latencies = []
 
@@ -124,10 +172,16 @@ def run_skill_gap_benchmark():
         learner_skill = case["learner_skill"]
         expected = case["expected_relationship"]
 
+        target_role_id = skill_to_role.get(req_skill_id)
+        if not target_role_id:
+            skipped += 1
+            print(f"  [SKIP] {req_skill!r} ({req_skill_id}) not found in any role's required_skills")
+            continue
+
         t0 = time.perf_counter()
         gap_result = run_gap_analysis(
             current_skills=[learner_skill],
-            target_role_id="role_backend_developer"  # dummy role — we inspect just this pair
+            target_role_id=target_role_id
         )
         latency_ms = (time.perf_counter() - t0) * 1000
         latencies.append(latency_ms)
@@ -135,12 +189,13 @@ def run_skill_gap_benchmark():
         # Find the specific skill in results
         detail = next((d for d in gap_result.details if d.skill_id == req_skill_id), None)
         if detail is None:
-            predicted = "GAP"  # not in role's required skills — skip
-        else:
-            predicted = "MATCH" if detail.status == "matched" else "GAP"
+            skipped += 1
+            print(f"  [SKIP] {req_skill!r} missing from gap_result for {target_role_id}")
+            continue
 
+        predicted = "MATCH" if detail.status == "matched" else "GAP"
         status = "PASS" if predicted == expected else "FAIL"
-        sim_score = detail.similarity_score if detail else 0.0
+        sim_score = detail.similarity_score
 
         if expected == "MATCH" and predicted == "MATCH":
             tp += 1
@@ -153,6 +208,8 @@ def run_skill_gap_benchmark():
 
         results.append({
             "required_skill": req_skill,
+            "required_skill_id": req_skill_id,
+            "target_role_id": target_role_id,
             "learner_skill": learner_skill,
             "expected": expected,
             "predicted": predicted,
@@ -160,25 +217,52 @@ def run_skill_gap_benchmark():
             "status": status,
             "latency_ms": round(latency_ms, 2)
         })
-        print(f"  [{status}] {req_skill!r} vs {learner_skill!r} → sim={sim_score:.3f} predicted={predicted}")
+        print(f"  [{status}] {req_skill!r} vs {learner_skill!r} (via {target_role_id}) → sim={sim_score:.3f} predicted={predicted}")
+
+    # Log PARTIAL_MATCH similarity observations (informational for v2 threshold calibration)
+    partial_observations = []
+    for case in partial_cases:
+        req_skill = case["required_skill"]
+        req_skill_id = case["required_skill_id"]
+        learner_skill = case["learner_skill"]
+        target_role_id = skill_to_role.get(req_skill_id)
+        if not target_role_id:
+            continue
+        gap_result = run_gap_analysis(
+            current_skills=[learner_skill],
+            target_role_id=target_role_id
+        )
+        detail = next((d for d in gap_result.details if d.skill_id == req_skill_id), None)
+        if detail is not None:
+            partial_observations.append({
+                "required_skill": req_skill,
+                "required_skill_id": req_skill_id,
+                "target_role_id": target_role_id,
+                "learner_skill": learner_skill,
+                "similarity_score": detail.similarity_score,
+                "v1_binary_prediction": "MATCH" if detail.status == "matched" else "GAP"
+            })
 
     precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
     recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
     f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0.0
     p50 = statistics.median(latencies) if latencies else 0.0
-    p95 = sorted(latencies)[int(0.95 * len(latencies))] if latencies else 0.0
+    p95_idx = min(int(0.95 * len(latencies)), len(latencies) - 1) if latencies else 0
+    p95 = sorted(latencies)[p95_idx] if latencies else 0.0
 
     summary = {
-        "total_binary_cases": len(binary_cases),
+        "total_binary_cases": len(results),
+        "skipped_cases": skipped,
         "tp": tp, "fp": fp, "tn": tn, "fn": fn,
         "precision": round(precision, 4),
         "recall": round(recall, 4),
         "f1": round(f1, 4),
         "p50_latency_ms": round(p50, 2),
         "p95_latency_ms": round(p95, 2),
-        "results": results
+        "results": results,
+        "partial_match_observations": partial_observations
     }
-    print(f"\n  → Precision: {precision:.3f}  Recall: {recall:.3f}  F1: {f1:.3f}")
+    print(f"\n  → Precision: {precision:.3f}  Recall: {recall:.3f}  F1: {f1:.3f}  (evaluated: {len(results)}, skipped: {skipped})")
     print(f"  → Latency P50: {p50:.1f}ms  P95: {p95:.1f}ms")
     return summary
 

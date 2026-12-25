@@ -15,14 +15,14 @@ All v2 improvements will be developed following strict hypothesis testing agains
 
 ### Experiment 1: Semantic Intent Classifier vs. TF-IDF
 - **Hypothesis**: Replacing character n-gram TF-IDF cosine matching with dense vector embeddings (`all-MiniLM-L6-v2`) will raise goal classification accuracy from 76.7% to $\ge 90.0\%$ on benchmark test cases (including typos, short queries, and multi-clause inputs).
-- **Control (v1.1)**: TF-IDF vectorizer + alias mapping (Accuracy: 76.7%, P50: 4.6ms).
+- **Control (v1.1)**: TF-IDF vectorizer + alias mapping (Accuracy: 76.7%, Macro F1: 0.774, P50: 9.7ms).
 - **Treatment A**: Pretrained `sentence-transformers/all-MiniLM-L6-v2` with PyTorch runtime.
 - **Treatment B**: Quantized `all-MiniLM-L6-v2` (ONNX Runtime, INT8) for sub-10ms CPU inference.
 - **Metrics**: Top-1 Accuracy, Top-2 Recall, P50 Latency, P95 Latency.
 
 ### Experiment 2: Hybrid Skill Gap Analysis vs. Exact/Token Heuristic
-- **Hypothesis**: A 3-tier hybrid matcher (Exact Token $\rightarrow$ Dense Semantic Cosine $\ge 0.78$ $\rightarrow$ Domain Alias Lookup) will increase Skill Gap Recall from 0.600 to $\ge 0.900$ and F1 score from 0.750 to $\ge 0.900$, while maintaining Precision $\ge 0.950$.
-- **Control (v1.1)**: Exact string matching with TF-IDF fallback (F1: 0.750, Precision: 1.000, Recall: 0.600).
+- **Hypothesis**: A 3-tier hybrid matcher (Exact Token $\rightarrow$ Dense Semantic Cosine $\ge 0.78$ $\rightarrow$ Domain Alias Lookup) will eliminate naming-variant misses (e.g., `Kubernetes`), raise binary Skill Gap Recall from 0.900 to $\ge 0.950$ (stretch: 1.000) and F1 from 0.947 to $\ge 0.950$, while adding calibrated scoring on the 10 `PARTIAL_MATCH` synonym pairs.
+- **Control (v1.1)**: Exact string matching with TF-IDF fallback (F1: 0.947, Precision: 1.000, Recall: 0.900 on 14 binary pairs).
 - **Treatment A**: Dense Semantic Cosine with fixed threshold $\tau = 0.75$.
 - **Treatment B**: Dense Semantic Cosine with calibrated threshold $\tau = 0.82$ + Lemmatized Exact Token match.
 - **Metrics**: Precision, Recall, F1 Score, False Positive Rate (FPR), False Negative Rate (FNR).

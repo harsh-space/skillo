@@ -50,7 +50,7 @@ All notable changes to this project are documented here, organized by release.
 
 ### Evaluation
 
-- **ML Baseline Established**: Created `BASELINE.md` with goal classification accuracy (12/12 correct on diverse test set), DAG validity, gap coverage by role, and security summary.
+- **ML Baseline Established**: Created the reproducible baseline evaluation suite in `evaluation/baselines/run_baseline_evaluation.py` with results recorded in `evaluation/results/v1.1_baseline_results.json` (30-query goal classification benchmark, 14 binary + 10 `PARTIAL_MATCH` skill gap pairs, and DAG invariant checks across all 6 roles).
 - **Evaluation Framework Created**: Created `evaluation/` directory with structured goal classification benchmark, skill gap benchmark, roadmap invariant tests, failure case dataset, performance benchmarks, and README.
 
 ### Not Changed

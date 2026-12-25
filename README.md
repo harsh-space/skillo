@@ -243,10 +243,11 @@ The current deployed version establishes the full end-to-end product foundation:
 | Metric | Result |
 | :--- | :--- |
 | Goal Classification Accuracy | 76.7% (23/30 test cases) |
-| Goal Classification Latency (P50) | 4.6 ms |
-| Skill Gap Precision / Recall / F1 | 1.00 / 0.60 / 0.75 |
+| Goal Classification Macro F1 | 0.774 |
+| Goal Classification Latency (P50 / P95) | 9.7 ms / 18.5 ms |
+| Skill Gap Precision / Recall / F1 (14 binary pairs) | 1.000 / 0.900 / 0.947 |
 | Roadmap DAG Invariant Violations | 0 (across all 6 roles) |
-| Roadmap Generation Latency (P50) | 7.0 ms |
+| Roadmap Generation Latency (P50) | 36.3 ms |
 
 </div>
 
@@ -263,8 +264,8 @@ Replace TF-IDF n-gram matching with a lightweight **Sentence Transformer model**
 - **Constraint**: Latency budget remains < 25ms on CPU.
 
 #### 2. Hybrid Skill Gap Matching
-Introduce a **3-tier matching pipeline** (Exact Token → Dense Cosine Similarity → Calibrated Partial Match) to accurately resolve skill synonyms and adjacent competencies that exact string matching misses.
-- **Target**: Skill Gap F1 ≥ 0.90, Recall ≥ 0.90 (up from F1: 0.75, Recall: 0.60).
+Introduce a **3-tier matching pipeline** (Exact Token → Dense Cosine Similarity → Calibrated Partial Match) to accurately resolve skill synonyms, naming variants (e.g., `Kubernetes` vs its full taxonomy label), and adjacent competencies (`PARTIAL_MATCH` pairs) that exact string matching misses.
+- **Target**: Binary Skill Gap F1 ≥ 0.95 (Recall 1.00, up from v1.1 F1: 0.947 / Recall: 0.900) plus calibrated scoring on the 10 `PARTIAL_MATCH` synonym pairs.
 
 #### 3. Constrained Multi-Factor Resource Ranker
 Replace static skill-to-resource dictionary lookup with a **scored ranking algorithm** that weights semantic relevance, difficulty alignment to the learner's level, and resource quality — while strictly drawing only from the verified seed catalog.

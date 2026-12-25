@@ -12,11 +12,12 @@ To graduate from v2 development to production release, the system must meet or e
 | Pipeline Stage | Metric | v1.1 Baseline | v2 Minimum Gate | v2 Stretch Target |
 | :--- | :--- | :--- | :--- | :--- |
 | **Goal Classification** | Top-1 Accuracy | 76.7% (23/30) | $\ge 90.0\%$ (27/30) | $\ge 96.7\%$ (29/30) |
-| **Goal Classification** | Latency (P50) | 4.6 ms | $< 25.0$ ms | $< 10.0$ ms |
-| **Goal Classification** | Latency (P95) | 9.7 ms | $< 50.0$ ms | $< 20.0$ ms |
-| **Skill Gap Analysis** | Precision | 1.000 | $\ge 0.950$ | 1.000 |
-| **Skill Gap Analysis** | Recall | 0.600 | $\ge 0.900$ | $\ge 0.950$ |
-| **Skill Gap Analysis** | F1 Score | 0.750 | $\ge 0.900$ | $\ge 0.950$ |
+| **Goal Classification** | Macro F1 | 0.774 | $\ge 0.900$ | $\ge 0.950$ |
+| **Goal Classification** | Latency (P50) | 9.7 ms | $< 25.0$ ms | $< 10.0$ ms |
+| **Goal Classification** | Latency (P95) | 18.5 ms | $< 50.0$ ms | $< 20.0$ ms |
+| **Skill Gap Analysis** | Precision (binary) | 1.000 | $\ge 0.950$ | 1.000 |
+| **Skill Gap Analysis** | Recall (binary) | 0.900 | $\ge 0.950$ | 1.000 |
+| **Skill Gap Analysis** | F1 Score (binary) | 0.947 | $\ge 0.950$ | 1.000 |
 | **Roadmap Generation** | Invariant Violations | 0 violations | 0 violations | 0 violations |
 | **Roadmap Generation** | DAG Cycles / Orphans | 0 | 0 | 0 |
 | **Resource Ranking** | Valid Catalog Link Rate | 100% | 100% | 100% |
@@ -37,7 +38,7 @@ To graduate from v2 development to production release, the system must meet or e
 
 A release candidate will be approved only if:
 - [ ] All 10 invariant checks in `Roadmap Invariant Checks` pass with 0 errors.
-- [ ] Skill Gap F1 score strictly exceeds 0.900.
-- [ ] Goal classification accuracy strictly exceeds 90.0%.
+- [ ] Binary Skill Gap F1 score meets or exceeds 0.950, with calibrated handling for `PARTIAL_MATCH` pairs.
+- [ ] Goal classification accuracy strictly exceeds 90.0% (Macro F1 $\ge 0.900$).
 - [ ] End-to-end deterministic pipeline latency (P95) is below 100ms on CPU.
 - [ ] All 4 Architecture Decision Records (ADRs) are adhered to in code.

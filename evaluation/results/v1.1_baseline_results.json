@@ -1,12 +1,115 @@
 {
   "version": "v1.1.0",
-  "timestamp": "2026-09-17T10:02:37Z",
+  "timestamp": "2026-12-25T21:15:08Z",
   "goal_classification": {
     "total": 30,
     "correct": 23,
     "accuracy": 0.7667,
-    "p50_latency_ms": 4.64,
-    "p95_latency_ms": 9.67,
+    "macro_precision": 0.8492,
+    "macro_recall": 0.7528,
+    "macro_f1": 0.7737,
+    "p50_latency_ms": 9.7,
+    "p95_latency_ms": 18.48,
+    "per_role_metrics": {
+      "role_ai_engineer": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.8333,
+        "f1": 0.9091
+      },
+      "role_backend_developer": {
+        "tp": 6,
+        "fp": 5,
+        "fn": 0,
+        "precision": 0.5455,
+        "recall": 1.0,
+        "f1": 0.7059
+      },
+      "role_devops_engineer": {
+        "tp": 3,
+        "fp": 1,
+        "fn": 1,
+        "precision": 0.75,
+        "recall": 0.75,
+        "f1": 0.75
+      },
+      "role_frontend_developer": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 2,
+        "precision": 1.0,
+        "recall": 0.6,
+        "f1": 0.75
+      },
+      "role_fullstack_developer": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.6667,
+        "f1": 0.8
+      },
+      "role_ml_engineer": {
+        "tp": 4,
+        "fp": 1,
+        "fn": 2,
+        "precision": 0.8,
+        "recall": 0.6667,
+        "f1": 0.7273
+      }
+    },
+    "confusion_matrix": {
+      "role_ai_engineer": {
+        "role_ai_engineer": 5,
+        "role_backend_developer": 0,
+        "role_devops_engineer": 0,
+        "role_frontend_developer": 0,
+        "role_fullstack_developer": 0,
+        "role_ml_engineer": 1
+      },
+      "role_backend_developer": {
+        "role_ai_engineer": 0,
+        "role_backend_developer": 6,
+        "role_devops_engineer": 0,
+        "role_frontend_developer": 0,
+        "role_fullstack_developer": 0,
+        "role_ml_engineer": 0
+      },
+      "role_devops_engineer": {
+        "role_ai_engineer": 0,
+        "role_backend_developer": 1,
+        "role_devops_engineer": 3,
+        "role_frontend_developer": 0,
+        "role_fullstack_developer": 0,
+        "role_ml_engineer": 0
+      },
+      "role_frontend_developer": {
+        "role_ai_engineer": 0,
+        "role_backend_developer": 2,
+        "role_devops_engineer": 0,
+        "role_frontend_developer": 3,
+        "role_fullstack_developer": 0,
+        "role_ml_engineer": 0
+      },
+      "role_fullstack_developer": {
+        "role_ai_engineer": 0,
+        "role_backend_developer": 0,
+        "role_devops_engineer": 1,
+        "role_frontend_developer": 0,
+        "role_fullstack_developer": 2,
+        "role_ml_engineer": 0
+      },
+      "role_ml_engineer": {
+        "role_ai_engineer": 0,
+        "role_backend_developer": 2,
+        "role_devops_engineer": 0,
+        "role_frontend_developer": 0,
+        "role_fullstack_developer": 0,
+        "role_ml_engineer": 4
+      }
+    },
     "results": [
       {
         "query": "I want to become a backend developer building APIs and servers",
@@ -14,7 +117,7 @@
         "expected_role_id": "role_backend_developer",
         "predicted_role_id": "role_backend_developer",
         "status": "PASS",
-        "latency_ms": 2312.78
+        "latency_ms": 9.31
       },
       {
         "query": "I want to learn database design, SQL, and FastAPI services",
@@ -22,7 +125,7 @@
         "expected_role_id": "role_backend_developer",
         "predicted_role_id": "role_backend_developer",
         "status": "PASS",
-        "latency_ms": 6.61
+        "latency_ms": 8.27
       },
       {
         "query": "I want to build REST services and write server-side Python code",
@@ -30,7 +133,7 @@
         "expected_role_id": "role_backend_developer",
         "predicted_role_id": "role_backend_developer",
         "status": "PASS",
-        "latency_ms": 5.42
+        "latency_ms": 8.62
       },
       {
         "query": "I want to develop backend systems with authentication and Docker deployments",
@@ -38,7 +141,7 @@
         "expected_role_id": "role_backend_developer",
         "predicted_role_id": "role_backend_developer",
         "status": "PASS",
-        "latency_ms": 4.57
+        "latency_ms": 10.73
       },
       {
         "query": "I want to become a frontend engineer with React and CSS",
@@ -46,7 +149,7 @@
         "expected_role_id": "role_frontend_developer",
         "predicted_role_id": "role_frontend_developer",
         "status": "PASS",
-        "latency_ms": 3.96
+        "latency_ms": 8.79
       },
       {
         "query": "I want to design responsive user interfaces and modern web applications",
@@ -54,7 +157,7 @@
         "expected_role_id": "role_frontend_developer",
         "predicted_role_id": "role_frontend_developer",
         "status": "PASS",
-        "latency_ms": 4.51
+        "latency_ms": 9.04
       },
       {
         "query": "I want to build beautiful websites using JavaScript, TypeScript, and Next.js",
@@ -62,7 +165,7 @@
         "expected_role_id": "role_frontend_developer",
         "predicted_role_id": "role_frontend_developer",
         "status": "PASS",
-        "latency_ms": 4.47
+        "latency_ms": 8.45
       },
       {
         "query": "I want to become an AI engineer building LLMs and RAG agents",
@@ -70,7 +173,7 @@
         "expected_role_id": "role_ai_engineer",
         "predicted_role_id": "role_ai_engineer",
         "status": "PASS",
-        "latency_ms": 5.92
+        "latency_ms": 19.7
       },
       {
         "query": "I want to build generative AI solutions and prompt pipelines",
@@ -78,7 +181,7 @@
         "expected_role_id": "role_ai_engineer",
         "predicted_role_id": "role_ai_engineer",
         "status": "PASS",
-        "latency_ms": 5.16
+        "latency_ms": 16.27
       },
       {
         "query": "I want to work with large language models and vector databases for AI applications",
@@ -86,7 +189,7 @@
         "expected_role_id": "role_ai_engineer",
         "predicted_role_id": "role_ai_engineer",
         "status": "PASS",
-        "latency_ms": 9.67
+        "latency_ms": 18.48
       },
       {
         "query": "I want to build machine learning models and train neural networks",
@@ -94,7 +197,7 @@
         "expected_role_id": "role_ml_engineer",
         "predicted_role_id": "role_ml_engineer",
         "status": "PASS",
-        "latency_ms": 5.86
+        "latency_ms": 13.48
       },
       {
         "query": "I want to work in data science, predictive modeling, and deep learning",
@@ -102,7 +205,7 @@
         "expected_role_id": "role_ml_engineer",
         "predicted_role_id": "role_ml_engineer",
         "status": "PASS",
-        "latency_ms": 6.25
+        "latency_ms": 10.25
       },
       {
         "query": "I want to become a devops engineer managing cloud and kubernetes",
@@ -110,7 +213,7 @@
         "expected_role_id": "role_devops_engineer",
         "predicted_role_id": "role_devops_engineer",
         "status": "PASS",
-        "latency_ms": 4.7
+        "latency_ms": 9.21
       },
       {
         "query": "I want to set up CI/CD pipelines, terraform infrastructure, and docker",
@@ -118,7 +221,7 @@
         "expected_role_id": "role_devops_engineer",
         "predicted_role_id": "role_devops_engineer",
         "status": "PASS",
-        "latency_ms": 4.39
+        "latency_ms": 9.59
       },
       {
         "query": "I want to be a fullstack developer creating complete end to end apps",
@@ -126,7 +229,7 @@
         "expected_role_id": "role_fullstack_developer",
         "predicted_role_id": "role_fullstack_developer",
         "status": "PASS",
-        "latency_ms": 4.83
+        "latency_ms": 9.6
       },
       {
         "query": "I want to master MERN stack and frontend plus backend development",
@@ -134,7 +237,7 @@
         "expected_role_id": "role_fullstack_developer",
         "predicted_role_id": "role_fullstack_developer",
         "status": "PASS",
-        "latency_ms": 4.65
+        "latency_ms": 10.39
       },
       {
         "query": "I want to code APIs",
@@ -142,7 +245,7 @@
         "expected_role_id": "role_backend_developer",
         "predicted_role_id": "role_backend_developer",
         "status": "PASS",
-        "latency_ms": 4.01
+        "latency_ms": 9.79
       },
       {
         "query": "machine learning career",
@@ -150,7 +253,7 @@
         "expected_role_id": "role_ml_engineer",
         "predicted_role_id": "role_ml_engineer",
         "status": "PASS",
-        "latency_ms": 4.38
+        "latency_ms": 10.99
       },
       {
         "query": "devops",
@@ -158,7 +261,7 @@
         "expected_role_id": "role_devops_engineer",
         "predicted_role_id": "role_devops_engineer",
         "status": "PASS",
-        "latency_ms": 4.82
+        "latency_ms": 10.62
       },
       {
         "query": "AI and deep learning stuff",
@@ -166,7 +269,7 @@
         "expected_role_id": "role_ai_engineer",
         "predicted_role_id": "role_ml_engineer",
         "status": "FAIL",
-        "latency_ms": 4.63
+        "latency_ms": 10.31
       },
       {
         "query": "fruntend develper with reeact and nexxt.js",
@@ -174,7 +277,7 @@
         "expected_role_id": "role_frontend_developer",
         "predicted_role_id": "role_backend_developer",
         "status": "FAIL",
-        "latency_ms": 4.53
+        "latency_ms": 9.84
       },
       {
         "query": "i wana do bacend develoment with python and apis",
@@ -182,7 +285,7 @@
         "expected_role_id": "role_backend_developer",
         "predicted_role_id": "role_backend_developer",
         "status": "PASS",
-        "latency_ms": 4.25
+        "latency_ms": 12.03
       },
       {
         "query": "mchine lerning engineerng",
@@ -190,7 +293,7 @@
         "expected_role_id": "role_ml_engineer",
         "predicted_role_id": "role_backend_developer",
         "status": "FAIL",
-        "latency_ms": 5.07
+        "latency_ms": 11.24
       },
       {
         "query": "I want to build web apps using containerization, microservices, and automation pipelines",
@@ -198,7 +301,7 @@
         "expected_role_id": "role_devops_engineer",
         "predicted_role_id": "role_backend_developer",
         "status": "FAIL",
-        "latency_ms": 4.53
+        "latency_ms": 9.94
       },
       {
         "query": "I want to work with neural networks and statistical modeling",
@@ -206,7 +309,7 @@
         "expected_role_id": "role_ml_engineer",
         "predicted_role_id": "role_backend_developer",
         "status": "FAIL",
-        "latency_ms": 4.63
+        "latency_ms": 8.31
       },
       {
         "query": "I want to build chatbots and intelligent agents using transformer models",
@@ -214,7 +317,7 @@
         "expected_role_id": "role_ai_engineer",
         "predicted_role_id": "role_ai_engineer",
         "status": "PASS",
-        "latency_ms": 4.5
+        "latency_ms": 7.33
       },
       {
         "query": "I want to create component-based UIs with state management and routing",
@@ -222,7 +325,7 @@
         "expected_role_id": "role_frontend_developer",
         "predicted_role_id": "role_backend_developer",
         "status": "FAIL",
-        "latency_ms": 4.13
+        "latency_ms": 7.66
       },
       {
         "query": "I know React, TypeScript, Node.js, Python, SQL, Docker, Kubernetes, TensorFlow, and LangChain and want to learn everything",
@@ -230,7 +333,7 @@
         "expected_role_id": "role_fullstack_developer",
         "predicted_role_id": "role_devops_engineer",
         "status": "FAIL",
-        "latency_ms": 4.38
+        "latency_ms": 9.5
       },
       {
         "query": "I have 5 years of Python experience and want to learn ML",
@@ -238,7 +341,7 @@
         "expected_role_id": "role_ml_engineer",
         "predicted_role_id": "role_ml_engineer",
         "status": "PASS",
-        "latency_ms": 4.71
+        "latency_ms": 7.78
       },
       {
         "query": "I am a junior developer wanting to transition into AI",
@@ -246,160 +349,271 @@
         "expected_role_id": "role_ai_engineer",
         "predicted_role_id": "role_ai_engineer",
         "status": "PASS",
-        "latency_ms": 5.21
+        "latency_ms": 7.05
       }
     ]
   },
   "skill_gap_analysis": {
     "total_binary_cases": 14,
-    "tp": 6,
+    "skipped_cases": 0,
+    "tp": 9,
     "fp": 0,
     "tn": 4,
-    "fn": 4,
+    "fn": 1,
     "precision": 1.0,
-    "recall": 0.6,
-    "f1": 0.75,
-    "p50_latency_ms": 7.44,
-    "p95_latency_ms": 23.5,
+    "recall": 0.9,
+    "f1": 0.9474,
+    "p50_latency_ms": 16.99,
+    "p95_latency_ms": 51.4,
     "results": [
       {
         "required_skill": "Python (advanced)",
+        "required_skill_id": "skill_python_advanced",
+        "target_role_id": "role_backend_developer",
         "learner_skill": "Python (advanced)",
         "expected": "MATCH",
         "predicted": "MATCH",
         "similarity_score": 1.0,
         "status": "PASS",
-        "latency_ms": 23.5
+        "latency_ms": 51.4
       },
       {
         "required_skill": "Python (advanced)",
+        "required_skill_id": "skill_python_advanced",
+        "target_role_id": "role_backend_developer",
         "learner_skill": "Python (basic)",
         "expected": "GAP",
         "predicted": "GAP",
         "similarity_score": 0.213,
         "status": "PASS",
-        "latency_ms": 6.86
+        "latency_ms": 18.92
       },
       {
         "required_skill": "SQL & Relational Databases",
+        "required_skill_id": "skill_sql",
+        "target_role_id": "role_backend_developer",
         "learner_skill": "SQL & Relational Databases",
         "expected": "MATCH",
         "predicted": "MATCH",
         "similarity_score": 1.0,
         "status": "PASS",
-        "latency_ms": 7.74
+        "latency_ms": 17.27
       },
       {
         "required_skill": "REST APIs",
+        "required_skill_id": "skill_rest_apis",
+        "target_role_id": "role_backend_developer",
         "learner_skill": "REST APIs",
         "expected": "MATCH",
         "predicted": "MATCH",
         "similarity_score": 1.0,
         "status": "PASS",
-        "latency_ms": 8.16
+        "latency_ms": 18.24
       },
       {
         "required_skill": "Docker & Containers",
+        "required_skill_id": "skill_docker",
+        "target_role_id": "role_backend_developer",
         "learner_skill": "Docker & Containers",
         "expected": "MATCH",
         "predicted": "MATCH",
         "similarity_score": 1.0,
         "status": "PASS",
-        "latency_ms": 8.33
+        "latency_ms": 18.32
       },
       {
         "required_skill": "Machine Learning Fundamentals",
+        "required_skill_id": "skill_ml_basics",
+        "target_role_id": "role_ml_engineer",
         "learner_skill": "Python (advanced)",
         "expected": "GAP",
         "predicted": "GAP",
-        "similarity_score": 0.0,
+        "similarity_score": 0.025,
         "status": "PASS",
-        "latency_ms": 6.62
+        "latency_ms": 16.43
       },
       {
         "required_skill": "Machine Learning Fundamentals",
+        "required_skill_id": "skill_ml_basics",
+        "target_role_id": "role_ml_engineer",
         "learner_skill": "Machine Learning Fundamentals",
         "expected": "MATCH",
-        "predicted": "GAP",
-        "similarity_score": 0.0,
-        "status": "FAIL",
-        "latency_ms": 9.53
+        "predicted": "MATCH",
+        "similarity_score": 1.0,
+        "status": "PASS",
+        "latency_ms": 17.05
       },
       {
         "required_skill": "LLM Applications & RAG Systems",
+        "required_skill_id": "skill_llm_rag",
+        "target_role_id": "role_ai_engineer",
         "learner_skill": "LLM Applications & RAG Systems",
         "expected": "MATCH",
-        "predicted": "GAP",
-        "similarity_score": 0.0,
-        "status": "FAIL",
-        "latency_ms": 7.14
+        "predicted": "MATCH",
+        "similarity_score": 1.0,
+        "status": "PASS",
+        "latency_ms": 16.52
       },
       {
         "required_skill": "Git & GitHub",
+        "required_skill_id": "skill_git",
+        "target_role_id": "role_backend_developer",
         "learner_skill": "Git & GitHub",
         "expected": "MATCH",
         "predicted": "MATCH",
         "similarity_score": 1.0,
         "status": "PASS",
-        "latency_ms": 6.9
+        "latency_ms": 16.93
       },
       {
         "required_skill": "TypeScript",
+        "required_skill_id": "skill_typescript",
+        "target_role_id": "role_frontend_developer",
         "learner_skill": "TypeScript",
         "expected": "MATCH",
-        "predicted": "GAP",
-        "similarity_score": 0.0,
-        "status": "FAIL",
-        "latency_ms": 6.62
+        "predicted": "MATCH",
+        "similarity_score": 1.0,
+        "status": "PASS",
+        "latency_ms": 16.0
       },
       {
         "required_skill": "Authentication & JWT",
+        "required_skill_id": "skill_auth",
+        "target_role_id": "role_backend_developer",
         "learner_skill": "Authentication & JWT",
         "expected": "MATCH",
         "predicted": "MATCH",
         "similarity_score": 1.0,
         "status": "PASS",
-        "latency_ms": 6.65
+        "latency_ms": 16.92
       },
       {
         "required_skill": "HTML",
+        "required_skill_id": "skill_html",
+        "target_role_id": "role_frontend_developer",
         "learner_skill": "CSS",
         "expected": "GAP",
         "predicted": "GAP",
-        "similarity_score": 0.0,
+        "similarity_score": 0.007,
         "status": "PASS",
-        "latency_ms": 5.88
+        "latency_ms": 17.5
       },
       {
         "required_skill": "Kubernetes",
+        "required_skill_id": "skill_kubernetes",
+        "target_role_id": "role_devops_engineer",
         "learner_skill": "Kubernetes",
         "expected": "MATCH",
         "predicted": "GAP",
-        "similarity_score": 0.0,
+        "similarity_score": 0.325,
         "status": "FAIL",
-        "latency_ms": 8.12
+        "latency_ms": 15.74
       },
       {
         "required_skill": "Vector Databases & Embeddings",
+        "required_skill_id": "skill_vector_dbs",
+        "target_role_id": "role_ai_engineer",
         "learner_skill": "SQL & Relational Databases",
         "expected": "GAP",
         "predicted": "GAP",
-        "similarity_score": 0.0,
+        "similarity_score": 0.115,
         "status": "PASS",
-        "latency_ms": 8.27
+        "latency_ms": 16.46
+      }
+    ],
+    "partial_match_observations": [
+      {
+        "required_skill": "SQL & Relational Databases",
+        "required_skill_id": "skill_sql",
+        "target_role_id": "role_backend_developer",
+        "learner_skill": "PostgreSQL",
+        "similarity_score": 0.081,
+        "v1_binary_prediction": "GAP"
+      },
+      {
+        "required_skill": "REST APIs",
+        "required_skill_id": "skill_rest_apis",
+        "target_role_id": "role_backend_developer",
+        "learner_skill": "FastAPI",
+        "similarity_score": 0.037,
+        "v1_binary_prediction": "GAP"
+      },
+      {
+        "required_skill": "React",
+        "required_skill_id": "skill_react",
+        "target_role_id": "role_frontend_developer",
+        "learner_skill": "JavaScript",
+        "similarity_score": 0.035,
+        "v1_binary_prediction": "GAP"
+      },
+      {
+        "required_skill": "Docker & Containers",
+        "required_skill_id": "skill_docker",
+        "target_role_id": "role_backend_developer",
+        "learner_skill": "Kubernetes",
+        "similarity_score": 0.0,
+        "v1_binary_prediction": "GAP"
+      },
+      {
+        "required_skill": "LLM Applications & RAG Systems",
+        "required_skill_id": "skill_llm_rag",
+        "target_role_id": "role_ai_engineer",
+        "learner_skill": "Deep Learning & PyTorch",
+        "similarity_score": 0.061,
+        "v1_binary_prediction": "GAP"
+      },
+      {
+        "required_skill": "Git & GitHub",
+        "required_skill_id": "skill_git",
+        "target_role_id": "role_backend_developer",
+        "learner_skill": "CI/CD Pipelines",
+        "similarity_score": 0.083,
+        "v1_binary_prediction": "GAP"
+      },
+      {
+        "required_skill": "TypeScript",
+        "required_skill_id": "skill_typescript",
+        "target_role_id": "role_frontend_developer",
+        "learner_skill": "JavaScript",
+        "similarity_score": 0.225,
+        "v1_binary_prediction": "GAP"
+      },
+      {
+        "required_skill": "Authentication & JWT",
+        "required_skill_id": "skill_auth",
+        "target_role_id": "role_backend_developer",
+        "learner_skill": "REST APIs",
+        "similarity_score": 0.046,
+        "v1_binary_prediction": "GAP"
+      },
+      {
+        "required_skill": "Kubernetes",
+        "required_skill_id": "skill_kubernetes",
+        "target_role_id": "role_devops_engineer",
+        "learner_skill": "Docker & Containers",
+        "similarity_score": 0.218,
+        "v1_binary_prediction": "GAP"
+      },
+      {
+        "required_skill": "Data Analysis & Pandas",
+        "required_skill_id": "skill_data_analysis",
+        "target_role_id": "role_ml_engineer",
+        "learner_skill": "Python (advanced)",
+        "similarity_score": 0.054,
+        "v1_binary_prediction": "GAP"
       }
     ]
   },
   "roadmap_invariants": {
     "total_violations": 0,
-    "p50_latency_ms": 6.99,
-    "p95_latency_ms": 8.82,
+    "p50_latency_ms": 36.33,
+    "p95_latency_ms": 50.16,
     "role_results": [
       {
         "role_id": "role_backend_developer",
         "role_name": "Backend Developer",
         "total_steps": 9,
-        "latency_ms": 8.82,
+        "latency_ms": 50.16,
         "violations": {
           "duplicates": [],
           "prerequisite_order_violations": [],
@@ -412,7 +626,7 @@
         "role_id": "role_frontend_developer",
         "role_name": "Frontend Developer",
         "total_steps": 10,
-        "latency_ms": 6.11,
+        "latency_ms": 46.96,
         "violations": {
           "duplicates": [],
           "prerequisite_order_violations": [],
@@ -425,7 +639,7 @@
         "role_id": "role_fullstack_developer",
         "role_name": "Full Stack Developer",
         "total_steps": 14,
-        "latency_ms": 7.13,
+        "latency_ms": 38.87,
         "violations": {
           "duplicates": [],
           "prerequisite_order_violations": [],
@@ -438,7 +652,7 @@
         "role_id": "role_devops_engineer",
         "role_name": "DevOps Engineer",
         "total_steps": 7,
-        "latency_ms": 6.86,
+        "latency_ms": 30.94,
         "violations": {
           "duplicates": [],
           "prerequisite_order_violations": [],
@@ -451,7 +665,7 @@
         "role_id": "role_ml_engineer",
         "role_name": "Machine Learning Engineer",
         "total_steps": 8,
-        "latency_ms": 6.8,
+        "latency_ms": 33.8,
         "violations": {
           "duplicates": [],
           "prerequisite_order_violations": [],
@@ -464,7 +678,7 @@
         "role_id": "role_ai_engineer",
         "role_name": "AI Engineer",
         "total_steps": 9,
-        "latency_ms": 7.62,
+        "latency_ms": 30.07,
         "violations": {
           "duplicates": [],
           "prerequisite_order_violations": [],
