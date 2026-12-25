@@ -1,0 +1,118 @@
+{
+  "version": "v2.0.0-alpha",
+  "embedding_backend": "sentence-transformers:all-MiniLM-L6-v2",
+  "timestamp": "2026-12-25T21:33:11Z",
+  "goal_classification": {
+    "total": 30,
+    "correct": 28,
+    "accuracy": 0.9333,
+    "macro_precision": 0.9345,
+    "macro_recall": 0.9306,
+    "macro_f1": 0.9244,
+    "p50_latency_ms": 9.13,
+    "p95_latency_ms": 11.97
+  },
+  "skill_gap_analysis": {
+    "tp": 10,
+    "fp": 0,
+    "tn": 4,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "p50_latency_ms": 15.63,
+    "p95_latency_ms": 78.22,
+    "partial_flagged": 5,
+    "partial_total": 10,
+    "partial_observations": [
+      {
+        "required_skill": "SQL & Relational Databases",
+        "learner_skill": "PostgreSQL",
+        "similarity": 0.52,
+        "match_tier": "partial_match",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "REST APIs",
+        "learner_skill": "FastAPI",
+        "similarity": 0.314,
+        "match_tier": "gap",
+        "is_partial_match": false
+      },
+      {
+        "required_skill": "React",
+        "learner_skill": "JavaScript",
+        "similarity": 0.498,
+        "match_tier": "partial_match",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "Docker & Containers",
+        "learner_skill": "Kubernetes",
+        "similarity": 0.384,
+        "match_tier": "gap",
+        "is_partial_match": false
+      },
+      {
+        "required_skill": "LLM Applications & RAG Systems",
+        "learner_skill": "Deep Learning & PyTorch",
+        "similarity": 0.293,
+        "match_tier": "gap",
+        "is_partial_match": false
+      },
+      {
+        "required_skill": "Git & GitHub",
+        "learner_skill": "CI/CD Pipelines",
+        "similarity": 0.567,
+        "match_tier": "partial_match",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "TypeScript",
+        "learner_skill": "JavaScript",
+        "similarity": 0.492,
+        "match_tier": "partial_match",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "Authentication & JWT",
+        "learner_skill": "REST APIs",
+        "similarity": 0.383,
+        "match_tier": "gap",
+        "is_partial_match": false
+      },
+      {
+        "required_skill": "Kubernetes",
+        "learner_skill": "Docker & Containers",
+        "similarity": 0.631,
+        "match_tier": "partial_match",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "Data Analysis & Pandas",
+        "learner_skill": "Python (advanced)",
+        "similarity": 0.369,
+        "match_tier": "gap",
+        "is_partial_match": false
+      }
+    ]
+  },
+  "roadmap_invariants": {
+    "roles_checked": 6,
+    "total_violations": 0,
+    "invalid_catalog_urls": 0,
+    "p50_latency_ms": 11.29
+  },
+  "gates": {
+    "goal_accuracy_ge_0_90": true,
+    "goal_macro_f1_ge_0_90": true,
+    "goal_p50_lt_25ms": true,
+    "goal_p95_lt_50ms": true,
+    "skill_precision_ge_0_95": true,
+    "skill_recall_ge_0_95": true,
+    "skill_f1_ge_0_95": true,
+    "roadmap_zero_violations": true,
+    "catalog_100pct_valid_urls": true
+  },
+  "all_gates_passed": true
+}

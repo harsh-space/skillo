@@ -6,7 +6,14 @@ All notable changes to this project are documented here, organized by release.
 
 ## [Unreleased — v2 Development]
 
-> v2 is in the planning stage. See [`docs/v2-planning/`](docs/v2-planning/) for the problem statement, architecture design, and experiment definitions.
+### Added
+- **Dense Embedding Service (`backend/app/services/embedding_service.py`)**: Cached local `sentence-transformers` (`all-MiniLM-L6-v2`) encoder with offline-first loading, L2 normalization, cosine similarity clamped to `[0.0, 1.0]`, and clean TF-IDF fallback (`SKILLO_DISABLE_DENSE_EMBEDDINGS=1`).
+- **Dense Goal Classification (`backend/app/services/goal_parser.py`)**: Replaced primary TF-IDF role matching with dense MiniLM cosine similarity, confidence scoring, and ambiguity detection (`confidence`, `is_ambiguous`, `model_used`). Improved Goal Classification Accuracy from `76.7%` (Macro F1 `0.774`) to `93.3%` (Macro F1 `0.924`).
+- **3-Tier Hybrid Skill Gap Matcher (`backend/app/services/gap_analysis.py`)**: Exact/alias matching (Tier 1) → dense MiniLM cosine `≥ 0.78` (Tier 2) → calibrated `partial_match` band `0.48–0.77` (Tier 3), keeping `Python (basic)` from satisfying `Python (advanced)`. Improved binary Skill Gap F1 from `0.947` to `1.000` (Recall `0.900` → `1.000`) and flagged `5/10` adjacent `PARTIAL_MATCH` pairs.
+- **Constrained Multi-Factor Resource Ranker (`backend/app/services/resource_ranker.py`)**: Wired into `path_generator.py` to rank verified `seed_resources.json` entries by relevance, difficulty alignment, type/quality weight, and format preference (0 invalid URLs).
+- **v2 Evaluation & Tests**: Added `evaluation/experiments/run_v2_experiments.py`, `evaluation/experiments/verify_v2_pipeline.py`, `evaluation/results/v2_baseline_results.json`, and `backend/tests/test_v2_services.py`. All 9 quantitative v2 gates pass.
+
+> See [`docs/v2-planning/`](docs/v2-planning/) and [`docs/adr/`](docs/adr/) for the architecture and decision records.
 
 ---
 

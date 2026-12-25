@@ -8,6 +8,10 @@ import httpx
 from app.services.db import db
 from app.models.schemas import GoalParseResponse
 from app.services.gap_analysis import get_embedding_model, _compute_cosine_similarity
+from app.services.embedding_service import encode_text, get_cached_embeddings, get_embedding_backend
+
+DENSE_CONFIDENCE_THRESHOLD = 0.20
+DENSE_AMBIGUITY_MARGIN = 0.05
 
 
 def _get_taxonomy_context():
@@ -16,12 +20,85 @@ def _get_taxonomy_context():
     return roles, skills
 
 
+def _dense_semantic_parse(
+    goal_text: str,
+    roles: List[Dict[str, Any]],
+    skills: List[Dict[str, Any]],
+) -> GoalParseResponse | None:
+    """
+    v2 primary intent classifier (ADR-0001): compact local Sentence Transformer
+    (`all-MiniLM-L6-v2`) cosine similarity against cached role embeddings.
+    Returns None if dense embeddings are unavailable so caller falls back to TF-IDF.
+    """
+    if not roles or not goal_text.strip():
+        return None
+
+    skill_map = {s["skill_id"]: s["name"] for s in skills}
+    role_keys = [r.get("role_id", "") for r in roles]
+    role_texts = []
+    for r in roles:
+        req_names = [skill_map.get(sid, sid) for sid in r.get("required_skills", [])]
+        role_texts.append(
+            f"{r['name']}. {r.get('description', '')} Key skills: {', '.join(req_names)}."
+        )
+
+    role_embs = get_cached_embeddings("roles_minilm", role_keys, role_texts)
+    if role_embs is None:
+        return None
+
+    goal_emb = encode_text(goal_text)
+    if goal_emb is None:
+        return None
+
+    sims = np.clip(role_embs @ goal_emb, 0.0, 1.0)
+    ranked_indices = np.argsort(sims)[::-1]
+    best_idx = int(ranked_indices[0])
+    best_sim = float(sims[best_idx])
+    second_sim = float(sims[ranked_indices[1]]) if len(ranked_indices) > 1 else 0.0
+    is_ambiguous = len(ranked_indices) > 1 and (best_sim - second_sim) <= DENSE_AMBIGUITY_MARGIN
+
+    best_role = roles[best_idx]
+    target_skill_names = [skill_map.get(sid, sid) for sid in best_role.get("required_skills", [])]
+    backend_name = get_embedding_backend()
+
+    if best_sim < DENSE_CONFIDENCE_THRESHOLD:
+        intent = (
+            f"Extracted career objective: {best_role['name']} "
+            f"(low confidence, cosine: {best_sim:.2f})"
+        )
+    elif is_ambiguous:
+        runner_up = roles[int(ranked_indices[1])]["name"]
+        intent = (
+            f"Extracted career objective: {best_role['name']} "
+            f"(MiniLM cosine: {best_sim:.2f}; close match with {runner_up}: {second_sim:.2f})"
+        )
+    else:
+        intent = (
+            f"Extracted career objective: {best_role['name']} "
+            f"(MiniLM cosine: {best_sim:.2f})"
+        )
+
+    return GoalParseResponse(
+        target_role=best_role["name"],
+        target_role_id=best_role["role_id"],
+        target_skills=target_skill_names,
+        parsed_intent=intent,
+        confidence=round(best_sim, 4),
+        is_ambiguous=is_ambiguous,
+        model_used=backend_name,
+    )
+
+
 def _semantic_embed_parse(goal_text: str, roles: List[Dict[str, Any]], skills: List[Dict[str, Any]]) -> GoalParseResponse:
     """
-    ML semantic intent extraction using character n-gram TF-IDF vectorization.
-    Extracts text features and computes cosine similarity against rich contextual role
-    representations (role descriptions + skill clusters) with alias boosts.
+    Semantic intent extraction (v2):
+      1. Primary: compact local Sentence Transformer (`all-MiniLM-L6-v2`)
+      2. Fallback: character n-gram TF-IDF vectorization + alias boosts
     """
+    dense_result = _dense_semantic_parse(goal_text, roles, skills)
+    if dense_result is not None:
+        return dense_result
+
     model = get_embedding_model()
     skill_map = {s["skill_id"]: s["name"] for s in skills}
     

@@ -4,6 +4,9 @@ pydantic>=2.6.0
 networkx>=3.2.0
 scikit-learn>=1.4.0
 numpy>=1.26.0
+# Optional v2 dense semantic layer (~80-120MB model weights; PyTorch CPU pulled in transitively).
+# Set SKILLO_DISABLE_DENSE_EMBEDDINGS=1 for lightweight TF-IDF-only deployments.
+sentence-transformers>=3.0.0
 python-dotenv>=1.0.0
 httpx>=0.27.0
 pytest>=8.0.0
