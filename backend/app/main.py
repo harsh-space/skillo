@@ -80,11 +80,9 @@ def root():
     }
 
 
-@app.get("/health")
-@app.get("/api/v1/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
+@app.api_route("/api/v1/health", methods=["GET", "HEAD"])
 def health_check():
-    # Returning a raw Response object works flawlessly for BOTH GET and HEAD
-    # requests — Starlette auto-strips the body for HEAD without a 405 error.
     return Response(content='{"status": "healthy"}', media_type="application/json")
 
 
