@@ -70,6 +70,36 @@ def _get_taxonomy_context():
     return roles, skills
 
 
+_GOAL_CLAUSE_MARKERS = re.compile(
+    r"(?:"
+    r"i\s+(?:want|would\s+like|need|plan|hope|aim)\s+to\s+(?:learn(?:\s+about)?|become|get\s+into|transition\s+into|switch\s+to|move\s+into|work\s+(?:on|in|with)|build|master|study|know|understand|explore)"
+    r"|wanting\s+to\s+(?:learn(?:\s+about)?|become|get\s+into|transition\s+into|switch\s+to|move\s+into|work\s+(?:on|in|with)|build|master)"
+    r"|my\s+goal\s+is\s+(?:to\s+)?"
+    r"|interested\s+in"
+    r"|looking\s+to\s+(?:learn(?:\s+about)?|become|get\s+into|transition\s+into|switch\s+to|move\s+into|build)"
+    r"|transition(?:ing)?\s+(?:into|to)"
+    r")\s+(.+)",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def _extract_goal_clause(goal_text: str) -> str:
+    """
+    When a learner mixes background skills with their target goal
+    (e.g. 'I know JS, Redis, Node. I want to learn about LLMs...'),
+    extract the trailing goal clause so background tokens don't skew embeddings.
+    """
+    text = goal_text.strip()
+    if not text:
+        return text
+    match = _GOAL_CLAUSE_MARKERS.search(text)
+    if match:
+        clause = match.group(1).strip()
+        if len(clause) >= 4:
+            return clause
+    return text
+
+
 def _dense_semantic_parse(
     goal_text: str,
     roles: List[Dict[str, Any]],
@@ -96,7 +126,8 @@ def _dense_semantic_parse(
     if role_embs is None:
         return None
 
-    goal_emb = encode_text(goal_text)
+    focused_query = _extract_goal_clause(goal_text)
+    goal_emb = encode_text(focused_query)
     if goal_emb is None:
         return None
 

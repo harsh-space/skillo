@@ -49,7 +49,7 @@
   {
     "role_id": "role_devops_engineer",
     "name": "DevOps Engineer",
-    "description": "Automates deployment pipelines, cloud infrastructure, container orchestration, monitoring, and ensures site reliability.",
+    "description": "Automates deployment pipelines, enterprise application deployment, production scaling, release automation, cloud infrastructure, container orchestration, monitoring, and ensures site reliability.",
     "required_skills": [
       "skill_linux",
       "skill_git",

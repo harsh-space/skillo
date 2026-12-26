@@ -1,7 +1,7 @@
 {
   "version": "v2.0.0-alpha",
   "embedding_backend": "sentence-transformers:all-MiniLM-L6-v2",
-  "timestamp": "2026-12-25T21:33:11Z",
+  "timestamp": "2026-12-26T00:08:47Z",
   "goal_classification": {
     "total": 30,
     "correct": 28,
@@ -9,8 +9,8 @@
     "macro_precision": 0.9345,
     "macro_recall": 0.9306,
     "macro_f1": 0.9244,
-    "p50_latency_ms": 9.13,
-    "p95_latency_ms": 11.97
+    "p50_latency_ms": 9.1,
+    "p95_latency_ms": 11.95
   },
   "skill_gap_analysis": {
     "tp": 10,
@@ -20,8 +20,8 @@
     "precision": 1.0,
     "recall": 1.0,
     "f1": 1.0,
-    "p50_latency_ms": 15.63,
-    "p95_latency_ms": 78.22,
+    "p50_latency_ms": 15.98,
+    "p95_latency_ms": 71.5,
     "partial_flagged": 5,
     "partial_total": 10,
     "partial_observations": [
@@ -101,7 +101,7 @@
     "roles_checked": 6,
     "total_violations": 0,
     "invalid_catalog_urls": 0,
-    "p50_latency_ms": 11.29
+    "p50_latency_ms": 26.58
   },
   "gates": {
     "goal_accuracy_ge_0_90": true,
