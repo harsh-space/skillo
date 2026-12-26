@@ -172,3 +172,45 @@ def test_path_generator_marks_missing_resource_unavailable_no_fake_url():
     for step in steps:
         assert step.resource.resource_status == "unavailable"
         assert step.resource.url is None
+
+
+def test_llm_goal_validation_rejects_hallucinated_role():
+    from app.services.goal_parser import _validate_llm_goal_output
+
+    roles = db.list_documents("roles")
+    skills = db.list_documents("skills")
+    bad_json = '{"target_role": "Quantum Wizard", "intent_summary": "Not a real role"}'
+    assert _validate_llm_goal_output(bad_json, roles, skills, "Gemini Flash") is None
+    assert _validate_llm_goal_output("not json at all", roles, skills, "Gemini Flash") is None
+
+
+def test_xai_validation_rejects_hallucinated_prerequisites():
+    from app.services.xai import _validate_and_parse_xai_output
+
+    valid_json = (
+        '{"explanation": "REST APIs build directly on Python (advanced) to unlock Authentication & JWT in backend services.",'
+        ' "referenced_prerequisites": ["Python (advanced)"],'
+        ' "referenced_downstream": ["Authentication & JWT"]}'
+    )
+    assert _validate_and_parse_xai_output(
+        valid_json,
+        allowed_prereqs=["Python (advanced)"],
+        allowed_downstream=["Authentication & JWT"],
+    ) is not None
+
+    hallucinated_json = (
+        '{"explanation": "REST APIs require Quantum Computing before unlocking Authentication & JWT.",'
+        ' "referenced_prerequisites": ["Quantum Computing"],'
+        ' "referenced_downstream": ["Authentication & JWT"]}'
+    )
+    assert _validate_and_parse_xai_output(
+        hallucinated_json,
+        allowed_prereqs=["Python (advanced)"],
+        allowed_downstream=["Authentication & JWT"],
+    ) is None
+
+    assert _validate_and_parse_xai_output(
+        "Plain ungrounded prose that is definitely longer than twenty characters.",
+        allowed_prereqs=["Python (advanced)"],
+        allowed_downstream=["Authentication & JWT"],
+    ) is None

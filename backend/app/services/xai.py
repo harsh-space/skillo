@@ -1,9 +1,62 @@
+import logging
 import os
 import json
-from typing import Dict, Any, List
+import re
+from typing import Dict, Any, List, Optional
 import httpx
+from pydantic import BaseModel, Field, ValidationError
 from app.services.db import db
 from app.models.schemas import RoadmapStep, ExplanationResponse
+
+logger = logging.getLogger(__name__)
+
+
+class LLMExplanationOutput(BaseModel):
+    """Structured schema enforced on LLM XAI explanation responses."""
+    explanation: str = Field(..., min_length=20)
+    referenced_prerequisites: List[str] = Field(default_factory=list)
+    referenced_downstream: List[str] = Field(default_factory=list)
+
+
+def _validate_and_parse_xai_output(
+    raw_text: str,
+    allowed_prereqs: List[str],
+    allowed_downstream: List[str],
+) -> Optional[str]:
+    """
+    Validates LLM explanation JSON against Pydantic schema and DAG graph facts.
+    Rejects outputs that contain unverified prerequisites or downstream topics.
+    """
+    cleaned = raw_text.strip()
+    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+    cleaned = re.sub(r"\s*```$", "", cleaned)
+    try:
+        parsed_json = json.loads(cleaned)
+        validated = LLMExplanationOutput.model_validate(parsed_json)
+    except (json.JSONDecodeError, ValidationError, TypeError) as exc:
+        logger.warning("[XAI Service] LLM output failed schema validation: %s", exc)
+        return None
+
+    allowed_pre_norm = {p.lower().strip() for p in allowed_prereqs}
+    allowed_down_norm = {d.lower().strip() for d in allowed_downstream}
+
+    for prereq in validated.referenced_prerequisites:
+        if prereq.lower().strip() not in allowed_pre_norm:
+            logger.warning(
+                "[XAI Service] Rejected LLM output referencing unverified prerequisite '%s'.",
+                prereq,
+            )
+            return None
+
+    for downstream in validated.referenced_downstream:
+        if downstream.lower().strip() not in allowed_down_norm:
+            logger.warning(
+                "[XAI Service] Rejected LLM output referencing unverified downstream topic '%s'.",
+                downstream,
+            )
+            return None
+
+    return validated.explanation.strip()
 
 
 def _template_grounded_explanation(
@@ -95,7 +148,8 @@ Write a natural, insightful, 2-sentence explanation answering "Why is this skill
 Rules:
 1. Ground the explanation strictly in the upstream prerequisites and downstream unlocked topics provided above (do not invent unlisted prerequisites).
 2. Connect how this skill bridges foundational knowledge to practical application in the target role.
-3. Output ONLY the 2-sentence rationale with no surrounding quotes or meta-commentary."""
+3. Respond ONLY with a valid JSON object matching this exact schema (no markdown fences):
+{{"explanation": "<2-sentence rationale>", "referenced_prerequisites": [<subset of Direct Upstream Prerequisites>], "referenced_downstream": [<subset of Downstream Modules Unlocked>]}}"""
 
             for model_name in ['gemini-3-flash-preview', 'gemini-flash-latest']:
                 try:
@@ -103,9 +157,13 @@ Rules:
                         model=model_name,
                         contents=prompt
                     )
-                    text = response.text.strip()
-                    if text and len(text) > 20:
-                        return text
+                    validated_text = _validate_and_parse_xai_output(
+                        response.text or "",
+                        relevant_prereqs,
+                        downstream_names,
+                    )
+                    if validated_text:
+                        return validated_text
                 except Exception:
                     continue
         except Exception as e:

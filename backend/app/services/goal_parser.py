@@ -1,17 +1,67 @@
 import json
 import os
 import re
+import logging
 from typing import Dict, Any, List
 import numpy as np
 import httpx
+from pydantic import BaseModel, Field, ValidationError
 
 from app.services.db import db
 from app.models.schemas import GoalParseResponse
 from app.services.gap_analysis import get_embedding_model, _compute_cosine_similarity
 from app.services.embedding_service import encode_text, get_cached_embeddings, get_embedding_backend
 
+logger = logging.getLogger(__name__)
+
 DENSE_CONFIDENCE_THRESHOLD = 0.20
 DENSE_AMBIGUITY_MARGIN = 0.05
+
+
+class LLMGoalOutput(BaseModel):
+    """Structured schema enforced on LLM goal classification responses."""
+    target_role: str = Field(..., min_length=1)
+    intent_summary: str = Field(..., min_length=1)
+
+
+def _validate_llm_goal_output(
+    raw_text: str,
+    roles: List[Dict[str, Any]],
+    skills: List[Dict[str, Any]],
+    provider_label: str,
+) -> GoalParseResponse | None:
+    """Validate LLM JSON against Pydantic schema and taxonomy role entities."""
+    cleaned = raw_text.strip()
+    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+    cleaned = re.sub(r"\s*```$", "", cleaned)
+    try:
+        parsed_json = json.loads(cleaned)
+        validated = LLMGoalOutput.model_validate(parsed_json)
+    except (json.JSONDecodeError, ValidationError, TypeError) as exc:
+        logger.warning("[GoalParser] %s output failed schema validation: %s", provider_label, exc)
+        return None
+
+    matched_role = next(
+        (r for r in roles if r["name"].lower() == validated.target_role.strip().lower()),
+        None,
+    )
+    if not matched_role:
+        logger.warning(
+            "[GoalParser] %s returned unknown role '%s' not in taxonomy.",
+            provider_label,
+            validated.target_role,
+        )
+        return None
+
+    skill_map = {s["skill_id"]: s["name"] for s in skills}
+    target_skills = [skill_map.get(s_id, s_id) for s_id in matched_role.get("required_skills", [])]
+    return GoalParseResponse(
+        target_role=matched_role["name"],
+        target_role_id=matched_role["role_id"],
+        target_skills=target_skills,
+        parsed_intent=f"{provider_label}: {validated.intent_summary.strip()}",
+        model_used=provider_label,
+    )
 
 
 def _get_taxonomy_context():
@@ -253,23 +303,8 @@ async def _try_gemini(goal_text: str, roles, skills) -> GoalParseResponse | None
             timeout=3.0
         )
         
-        raw = response.text.strip() if response.text else ""
-        raw = re.sub(r"^```(?:json)?\s*", "", raw)
-        raw = re.sub(r"\s*```$", "", raw)
-        
-        parsed = json.loads(raw)
-        role_name = parsed.get("target_role", "")
-        matched_role = next((r for r in roles if r["name"].lower() == role_name.lower()), None)
-        
-        if matched_role:
-            skill_map = {s["skill_id"]: s["name"] for s in skills}
-            target_skills = [skill_map.get(s_id, s_id) for s_id in matched_role.get("required_skills", [])]
-            return GoalParseResponse(
-                target_role=matched_role["name"],
-                target_role_id=matched_role["role_id"],
-                target_skills=target_skills,
-                parsed_intent=f"Gemini Flash: {parsed.get('intent_summary', 'Extracted target role')}"
-            )
+        raw = response.text or ""
+        return _validate_llm_goal_output(raw, roles, skills, "Gemini Flash")
     except Exception as e:
         print(f"[GoalParser] Gemini SDK call bypassed or failed: {e}")
     return None
@@ -297,19 +332,8 @@ async def _try_openai(goal_text: str, roles, skills) -> GoalParseResponse | None
             )
         if res.status_code != 200:
             return None
-        raw = res.json()["choices"][0]["message"]["content"].strip()
-        parsed = json.loads(raw)
-        role_name = parsed.get("target_role", "")
-        matched_role = next((r for r in roles if r["name"].lower() == role_name.lower()), None)
-        if matched_role:
-            skill_map = {s["skill_id"]: s["name"] for s in skills}
-            target_skills = [skill_map.get(s_id, s_id) for s_id in matched_role.get("required_skills", [])]
-            return GoalParseResponse(
-                target_role=matched_role["name"],
-                target_role_id=matched_role["role_id"],
-                target_skills=target_skills,
-                parsed_intent=parsed.get("intent_summary", f"Goal mapped to {matched_role['name']} via OpenAI")
-            )
+        raw = res.json()["choices"][0]["message"]["content"] or ""
+        return _validate_llm_goal_output(raw, roles, skills, "OpenAI")
     except Exception as e:
         print(f"[GoalParser] OpenAI call failed: {e}")
     return None
