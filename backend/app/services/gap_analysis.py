@@ -6,6 +6,7 @@ from app.models.schemas import GapSummary, GapSkillDetail
 from app.services.embedding_service import encode_texts, get_cached_embeddings, cosine_similarity
 
 SIMILARITY_THRESHOLD = 0.60
+TFIDF_PARTIAL_THRESHOLD = 0.40
 DENSE_MATCH_THRESHOLD = 0.78
 DENSE_PARTIAL_THRESHOLD = 0.48
 
@@ -232,6 +233,7 @@ def run_gap_analysis(
                     current_embeddings.append((cs, emb))
 
     matched_skills: List[str] = []
+    partial_skills: List[str] = []
     missing_skills: List[str] = []
     details: List[GapSkillDetail] = []
 
@@ -278,21 +280,38 @@ def run_gap_analysis(
                         if sim > best_sim:
                             best_sim = sim
                             best_match_skill = cs_name
-                is_matched = best_sim >= threshold
-                match_tier = "tfidf" if is_matched else "gap"
+                if best_sim >= threshold:
+                    is_matched = True
+                    match_tier = "tfidf"
+                elif best_sim >= TFIDF_PARTIAL_THRESHOLD:
+                    is_partial = True
+                    match_tier = "partial_match"
+                else:
+                    match_tier = "gap"
             else:
                 for cs_name in current_skills:
                     sim = _fallback_similarity(req_name, cs_name)
                     if sim > best_sim:
                         best_sim = sim
                         best_match_skill = cs_name
-                is_matched = best_sim >= threshold
-                match_tier = "fallback" if is_matched else "gap"
+                if best_sim >= threshold:
+                    is_matched = True
+                    match_tier = "fallback"
+                elif best_sim >= TFIDF_PARTIAL_THRESHOLD:
+                    is_partial = True
+                    match_tier = "partial_match"
+                else:
+                    match_tier = "gap"
 
-        status = "matched" if is_matched else "missing"
         if is_matched:
+            status = "matched"
             matched_skills.append(req_name)
+        elif is_partial:
+            status = "partial"
+            partial_skills.append(req_name)
+            missing_skills.append(req_name)
         else:
+            status = "missing"
             missing_skills.append(req_name)
 
         details.append(GapSkillDetail(
@@ -308,5 +327,6 @@ def run_gap_analysis(
     return GapSummary(
         missing_skills=missing_skills,
         matched_skills=matched_skills,
+        partial_skills=partial_skills,
         details=details
     )

@@ -168,9 +168,10 @@ export interface Role {
 export interface ResourceInfo {
   resource_id: string;
   title: string;
-  url: string;
+  url: string | null;
   type: 'course' | 'project' | 'assessment';
   is_remedial: boolean;
+  resource_status?: 'verified' | 'unavailable';
 }
 
 export interface RoadmapStep {
@@ -191,13 +192,16 @@ export interface GapSkillDetail {
   skill_id: string;
   name: string;
   similarity_score: number;
-  status: 'missing' | 'matched';
+  status: 'missing' | 'partial' | 'matched';
   closest_matched_skill?: string;
+  match_tier?: string;
+  is_partial_match?: boolean;
 }
 
 export interface GapSummary {
   missing_skills: string[];
   matched_skills: string[];
+  partial_skills?: string[];
   details: GapSkillDetail[];
 }
 

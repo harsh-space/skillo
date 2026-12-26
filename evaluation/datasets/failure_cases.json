@@ -149,5 +149,17 @@
     "expected_role_ids": ["role_ai_engineer", "role_devops_engineer"],
     "type": "ambiguous_two_roles",
     "note": "AI Engineer + DevOps cloud deployment."
+  },
+  {
+    "query": "i know a c++, javascript, redis,node.js, and basic ML. i want to learn about LLM and how deployment happens for LLMs in real world",
+    "expected_role_id": "role_ai_engineer",
+    "type": "experience_context",
+    "note": "Mixed background skills (web/Redis/Node) + target goal (LLMs & LLM deployment). Goal-clause extraction prevents background tokens from pulling toward Full Stack."
+  },
+  {
+    "query": "i want to know how enterprise level applications are deployed",
+    "expected_role_id": "role_devops_engineer",
+    "type": "synonym",
+    "note": "Enterprise deployment intent without explicit tool names (Docker/Kubernetes/AWS)."
   }
 ]

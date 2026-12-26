@@ -112,7 +112,7 @@ def test_gap_analysis_tier1_alias_kubernetes():
 def test_gap_analysis_python_basic_does_not_satisfy_advanced():
     gap = run_gap_analysis(["Python (basic)"], "role_backend_developer")
     py_adv = next(d for d in gap.details if d.skill_id == "skill_python_advanced")
-    assert py_adv.status == "missing"
+    assert py_adv.status in ("missing", "partial")
     assert "Python (advanced)" in gap.missing_skills
 
 
@@ -121,9 +121,11 @@ def test_gap_analysis_flags_partial_match_without_auto_passing():
         pytest.skip("Dense embedding model not available")
     gap = run_gap_analysis(["Python (basic)"], "role_backend_developer")
     py_adv = next(d for d in gap.details if d.skill_id == "skill_python_advanced")
-    assert py_adv.status == "missing"
+    assert py_adv.status == "partial"
     assert py_adv.is_partial_match is True
     assert py_adv.match_tier == "partial_match"
+    assert "Python (advanced)" in gap.partial_skills
+    assert "Python (advanced)" in gap.missing_skills
 
 
 # ── Constrained Resource Ranker (ADR-0003) ───────────────────────────────────
@@ -157,3 +159,91 @@ def test_path_generator_only_uses_verified_catalog_urls():
         assert steps
         for step in steps:
             assert step.resource.url in verified_urls
+            assert step.resource.resource_status == "verified"
+
+
+# ── Issue #7, #10, #11 Regression Tests ──────────────────────────────────────
+
+def test_path_generator_marks_missing_resource_unavailable_no_fake_url():
+    with patch("app.services.path_generator.rank_resources_for_skill", return_value=[]):
+        steps = generate_learning_path(
+            missing_skill_ids=["REST APIs"],
+            current_skill_ids=[],
+        )
+    assert steps
+    for step in steps:
+        assert step.resource.resource_status == "unavailable"
+        assert step.resource.url is None
+
+
+def test_goal_parser_escalates_uncertain_parse_to_llm():
+    import asyncio
+    from unittest.mock import AsyncMock
+    from app.models.schemas import GoalParseResponse
+    from app.services.goal_parser import parse_goal
+
+    low_conf = GoalParseResponse(
+        target_role="Backend Developer",
+        target_role_id="role_backend_developer",
+        target_skills=["Python (advanced)"],
+        parsed_intent="Extracted career objective: Backend Developer (low confidence, cosine: 0.12)",
+        confidence=0.12,
+        is_ambiguous=False,
+    )
+    llm_res = GoalParseResponse(
+        target_role="AI Engineer",
+        target_role_id="role_ai_engineer",
+        target_skills=["LLM Applications & RAG Systems"],
+        parsed_intent="Gemini Flash: AI focus",
+        model_used="Gemini Flash",
+    )
+
+    with patch("app.services.goal_parser._semantic_embed_parse", return_value=low_conf), \
+         patch("app.services.goal_parser._try_gemini", new=AsyncMock(return_value=llm_res)) as mock_gem:
+        result = asyncio.run(parse_goal("something super vague"))
+
+    mock_gem.assert_called_once()
+    assert result.target_role_id == "role_ai_engineer"
+    assert result.model_used == "Gemini Flash"
+
+
+def test_llm_goal_validation_rejects_hallucinated_role():
+    from app.services.goal_parser import _validate_llm_goal_output
+
+    roles = db.list_documents("roles")
+    skills = db.list_documents("skills")
+    bad_json = '{"target_role": "Quantum Wizard", "intent_summary": "Not a real role"}'
+    assert _validate_llm_goal_output(bad_json, roles, skills, "Gemini Flash") is None
+    assert _validate_llm_goal_output("not json at all", roles, skills, "Gemini Flash") is None
+
+
+def test_xai_validation_rejects_hallucinated_prerequisites():
+    from app.services.xai import _validate_and_parse_xai_output
+
+    valid_json = (
+        '{"explanation": "REST APIs build directly on Python (advanced) to unlock Authentication & JWT in backend services.",'
+        ' "referenced_prerequisites": ["Python (advanced)"],'
+        ' "referenced_downstream": ["Authentication & JWT"]}'
+    )
+    assert _validate_and_parse_xai_output(
+        valid_json,
+        allowed_prereqs=["Python (advanced)"],
+        allowed_downstream=["Authentication & JWT"],
+    ) is not None
+
+    hallucinated_json = (
+        '{"explanation": "REST APIs require Quantum Computing before unlocking Authentication & JWT.",'
+        ' "referenced_prerequisites": ["Quantum Computing"],'
+        ' "referenced_downstream": ["Authentication & JWT"]}'
+    )
+    assert _validate_and_parse_xai_output(
+        hallucinated_json,
+        allowed_prereqs=["Python (advanced)"],
+        allowed_downstream=["Authentication & JWT"],
+    ) is None
+
+    assert _validate_and_parse_xai_output(
+        "Plain ungrounded prose that is definitely longer than twenty characters.",
+        allowed_prereqs=["Python (advanced)"],
+        allowed_downstream=["Authentication & JWT"],
+    ) is None

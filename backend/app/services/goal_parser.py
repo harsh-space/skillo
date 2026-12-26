@@ -1,23 +1,103 @@
 import json
 import os
 import re
+import logging
 from typing import Dict, Any, List
 import numpy as np
 import httpx
+from pydantic import BaseModel, Field, ValidationError
 
 from app.services.db import db
 from app.models.schemas import GoalParseResponse
 from app.services.gap_analysis import get_embedding_model, _compute_cosine_similarity
 from app.services.embedding_service import encode_text, get_cached_embeddings, get_embedding_backend
 
+logger = logging.getLogger(__name__)
+
 DENSE_CONFIDENCE_THRESHOLD = 0.20
 DENSE_AMBIGUITY_MARGIN = 0.05
+
+
+class LLMGoalOutput(BaseModel):
+    """Structured schema enforced on LLM goal classification responses."""
+    target_role: str = Field(..., min_length=1)
+    intent_summary: str = Field(..., min_length=1)
+
+
+def _validate_llm_goal_output(
+    raw_text: str,
+    roles: List[Dict[str, Any]],
+    skills: List[Dict[str, Any]],
+    provider_label: str,
+) -> GoalParseResponse | None:
+    """Validate LLM JSON against Pydantic schema and taxonomy role entities."""
+    cleaned = raw_text.strip()
+    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+    cleaned = re.sub(r"\s*```$", "", cleaned)
+    try:
+        parsed_json = json.loads(cleaned)
+        validated = LLMGoalOutput.model_validate(parsed_json)
+    except (json.JSONDecodeError, ValidationError, TypeError) as exc:
+        logger.warning("[GoalParser] %s output failed schema validation: %s", provider_label, exc)
+        return None
+
+    matched_role = next(
+        (r for r in roles if r["name"].lower() == validated.target_role.strip().lower()),
+        None,
+    )
+    if not matched_role:
+        logger.warning(
+            "[GoalParser] %s returned unknown role '%s' not in taxonomy.",
+            provider_label,
+            validated.target_role,
+        )
+        return None
+
+    skill_map = {s["skill_id"]: s["name"] for s in skills}
+    target_skills = [skill_map.get(s_id, s_id) for s_id in matched_role.get("required_skills", [])]
+    return GoalParseResponse(
+        target_role=matched_role["name"],
+        target_role_id=matched_role["role_id"],
+        target_skills=target_skills,
+        parsed_intent=f"{provider_label}: {validated.intent_summary.strip()}",
+        model_used=provider_label,
+    )
 
 
 def _get_taxonomy_context():
     roles = db.list_documents("roles")
     skills = db.list_documents("skills")
     return roles, skills
+
+
+_GOAL_CLAUSE_MARKERS = re.compile(
+    r"(?:"
+    r"i\s+(?:want|would\s+like|need|plan|hope|aim)\s+to\s+(?:learn(?:\s+about)?|become|get\s+into|transition\s+into|switch\s+to|move\s+into|work\s+(?:on|in|with)|build|master|study|know|understand|explore)"
+    r"|wanting\s+to\s+(?:learn(?:\s+about)?|become|get\s+into|transition\s+into|switch\s+to|move\s+into|work\s+(?:on|in|with)|build|master)"
+    r"|my\s+goal\s+is\s+(?:to\s+)?"
+    r"|interested\s+in"
+    r"|looking\s+to\s+(?:learn(?:\s+about)?|become|get\s+into|transition\s+into|switch\s+to|move\s+into|build)"
+    r"|transition(?:ing)?\s+(?:into|to)"
+    r")\s+(.+)",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def _extract_goal_clause(goal_text: str) -> str:
+    """
+    When a learner mixes background skills with their target goal
+    (e.g. 'I know JS, Redis, Node. I want to learn about LLMs...'),
+    extract the trailing goal clause so background tokens don't skew embeddings.
+    """
+    text = goal_text.strip()
+    if not text:
+        return text
+    match = _GOAL_CLAUSE_MARKERS.search(text)
+    if match:
+        clause = match.group(1).strip()
+        if len(clause) >= 4:
+            return clause
+    return text
 
 
 def _dense_semantic_parse(
@@ -46,7 +126,8 @@ def _dense_semantic_parse(
     if role_embs is None:
         return None
 
-    goal_emb = encode_text(goal_text)
+    focused_query = _extract_goal_clause(goal_text)
+    goal_emb = encode_text(focused_query)
     if goal_emb is None:
         return None
 
@@ -253,23 +334,8 @@ async def _try_gemini(goal_text: str, roles, skills) -> GoalParseResponse | None
             timeout=3.0
         )
         
-        raw = response.text.strip() if response.text else ""
-        raw = re.sub(r"^```(?:json)?\s*", "", raw)
-        raw = re.sub(r"\s*```$", "", raw)
-        
-        parsed = json.loads(raw)
-        role_name = parsed.get("target_role", "")
-        matched_role = next((r for r in roles if r["name"].lower() == role_name.lower()), None)
-        
-        if matched_role:
-            skill_map = {s["skill_id"]: s["name"] for s in skills}
-            target_skills = [skill_map.get(s_id, s_id) for s_id in matched_role.get("required_skills", [])]
-            return GoalParseResponse(
-                target_role=matched_role["name"],
-                target_role_id=matched_role["role_id"],
-                target_skills=target_skills,
-                parsed_intent=f"Gemini Flash: {parsed.get('intent_summary', 'Extracted target role')}"
-            )
+        raw = response.text or ""
+        return _validate_llm_goal_output(raw, roles, skills, "Gemini Flash")
     except Exception as e:
         print(f"[GoalParser] Gemini SDK call bypassed or failed: {e}")
     return None
@@ -297,39 +363,42 @@ async def _try_openai(goal_text: str, roles, skills) -> GoalParseResponse | None
             )
         if res.status_code != 200:
             return None
-        raw = res.json()["choices"][0]["message"]["content"].strip()
-        parsed = json.loads(raw)
-        role_name = parsed.get("target_role", "")
-        matched_role = next((r for r in roles if r["name"].lower() == role_name.lower()), None)
-        if matched_role:
-            skill_map = {s["skill_id"]: s["name"] for s in skills}
-            target_skills = [skill_map.get(s_id, s_id) for s_id in matched_role.get("required_skills", [])]
-            return GoalParseResponse(
-                target_role=matched_role["name"],
-                target_role_id=matched_role["role_id"],
-                target_skills=target_skills,
-                parsed_intent=parsed.get("intent_summary", f"Goal mapped to {matched_role['name']} via OpenAI")
-            )
+        raw = res.json()["choices"][0]["message"]["content"] or ""
+        return _validate_llm_goal_output(raw, roles, skills, "OpenAI")
     except Exception as e:
         print(f"[GoalParser] OpenAI call failed: {e}")
     return None
+
+
+def _is_uncertain_parse(res: GoalParseResponse | None) -> bool:
+    """Return True when the primary embedding parse is missing, low-confidence, or ambiguous."""
+    if res is None:
+        return True
+    if res.is_ambiguous:
+        return True
+    if res.confidence is not None and res.confidence < DENSE_CONFIDENCE_THRESHOLD:
+        return True
+    intent_lower = (res.parsed_intent or "").lower()
+    if "low confidence" in intent_lower or "did not match" in intent_lower:
+        return True
+    return False
 
 
 async def parse_goal(goal_text: str) -> GoalParseResponse:
     """
     Parses a free-text learning goal into a structured target_role + target_skills,
     constrained to the curated taxonomy.
-    Primary path: Character n-gram TF-IDF vector matching with alias boosts.
-    Fallback path: LLM classification (Gemini / OpenAI) if primary parsing is unavailable.
+    Primary path: Local dense embeddings (all-MiniLM-L6-v2) with TF-IDF fallback.
+    Fallback path: LLM classification (Gemini -> OpenAI) triggered only when the
+    primary parse is low-confidence or ambiguous.
     """
     roles, skills = _get_taxonomy_context()
 
-    # Fast dense vector matching (with exact keywords/abbreviation boosts for instant sub-10ms resolution)
     semantic_res = _semantic_embed_parse(goal_text, roles, skills)
-    if semantic_res:
+    if not _is_uncertain_parse(semantic_res):
         return semantic_res
 
-    # Try LLMs for nuanced edge cases
+    # Escalate uncertain or ambiguous goals to schema-validated LLM fallback chain
     result = await _try_gemini(goal_text, roles, skills)
     if result:
         return result

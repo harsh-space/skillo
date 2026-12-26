@@ -1,8 +1,11 @@
+import logging
 import networkx as nx
 from typing import List, Dict, Any, Set
 from app.services.db import db
 from app.models.schemas import RoadmapStep, ResourceInfo
 from app.services.resource_ranker import rank_resources_for_skill
+
+logger = logging.getLogger(__name__)
 
 
 def build_prerequisite_graph() -> nx.DiGraph:
@@ -115,21 +118,29 @@ def generate_learning_path(
         )
         primary_res = ranked_res[0] if ranked_res else None
         
-        if primary_res:
+        if primary_res and primary_res.get("url"):
             res_info = ResourceInfo(
                 resource_id=primary_res["resource_id"],
                 title=primary_res["title"],
                 url=primary_res["url"],
                 type=primary_res.get("type", "course"),
-                is_remedial=primary_res.get("is_remedial", False)
+                is_remedial=primary_res.get("is_remedial", False),
+                resource_status="verified",
             )
         else:
+            logger.warning(
+                "[PathGenerator] No verified catalog resource found for skill_id=%s (%s); "
+                "flagging resource_status=unavailable for catalog pipeline.",
+                s_id,
+                s_name,
+            )
             res_info = ResourceInfo(
-                resource_id=f"res_{s_id}_default",
-                title=f"Mastering {s_name}: Practical Guide",
-                url="https://developer.mozilla.org",
+                resource_id=f"res_{s_id}_unavailable",
+                title=f"Verified resource pending for {s_name}",
+                url=None,
                 type="course",
-                is_remedial=False
+                is_remedial=False,
+                resource_status="unavailable",
             )
 
         step = RoadmapStep(
