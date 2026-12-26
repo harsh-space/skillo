@@ -59,7 +59,7 @@ class GapSkillDetail(BaseModel):
     skill_id: str
     name: str
     similarity_score: float
-    status: str  # missing | matched
+    status: str  # missing | partial | matched
     closest_matched_skill: Optional[str] = None
     match_tier: Optional[str] = None  # exact_or_alias | dense_semantic | partial_match | tfidf | gap
     is_partial_match: bool = False
@@ -68,6 +68,7 @@ class GapSkillDetail(BaseModel):
 class GapSummary(BaseModel):
     missing_skills: List[str]
     matched_skills: List[str]
+    partial_skills: List[str] = Field(default_factory=list)
     details: List[GapSkillDetail] = Field(default_factory=list)
 
 

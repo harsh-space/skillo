@@ -112,7 +112,7 @@ def test_gap_analysis_tier1_alias_kubernetes():
 def test_gap_analysis_python_basic_does_not_satisfy_advanced():
     gap = run_gap_analysis(["Python (basic)"], "role_backend_developer")
     py_adv = next(d for d in gap.details if d.skill_id == "skill_python_advanced")
-    assert py_adv.status == "missing"
+    assert py_adv.status in ("missing", "partial")
     assert "Python (advanced)" in gap.missing_skills
 
 
@@ -121,9 +121,11 @@ def test_gap_analysis_flags_partial_match_without_auto_passing():
         pytest.skip("Dense embedding model not available")
     gap = run_gap_analysis(["Python (basic)"], "role_backend_developer")
     py_adv = next(d for d in gap.details if d.skill_id == "skill_python_advanced")
-    assert py_adv.status == "missing"
+    assert py_adv.status == "partial"
     assert py_adv.is_partial_match is True
     assert py_adv.match_tier == "partial_match"
+    assert "Python (advanced)" in gap.partial_skills
+    assert "Python (advanced)" in gap.missing_skills
 
 
 # ── Constrained Resource Ranker (ADR-0003) ───────────────────────────────────
