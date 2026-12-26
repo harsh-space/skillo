@@ -339,21 +339,35 @@ async def _try_openai(goal_text: str, roles, skills) -> GoalParseResponse | None
     return None
 
 
+def _is_uncertain_parse(res: GoalParseResponse | None) -> bool:
+    """Return True when the primary embedding parse is missing, low-confidence, or ambiguous."""
+    if res is None:
+        return True
+    if res.is_ambiguous:
+        return True
+    if res.confidence is not None and res.confidence < DENSE_CONFIDENCE_THRESHOLD:
+        return True
+    intent_lower = (res.parsed_intent or "").lower()
+    if "low confidence" in intent_lower or "did not match" in intent_lower:
+        return True
+    return False
+
+
 async def parse_goal(goal_text: str) -> GoalParseResponse:
     """
     Parses a free-text learning goal into a structured target_role + target_skills,
     constrained to the curated taxonomy.
-    Primary path: Character n-gram TF-IDF vector matching with alias boosts.
-    Fallback path: LLM classification (Gemini / OpenAI) if primary parsing is unavailable.
+    Primary path: Local dense embeddings (all-MiniLM-L6-v2) with TF-IDF fallback.
+    Fallback path: LLM classification (Gemini -> OpenAI) triggered only when the
+    primary parse is low-confidence or ambiguous.
     """
     roles, skills = _get_taxonomy_context()
 
-    # Fast dense vector matching (with exact keywords/abbreviation boosts for instant sub-10ms resolution)
     semantic_res = _semantic_embed_parse(goal_text, roles, skills)
-    if semantic_res:
+    if not _is_uncertain_parse(semantic_res):
         return semantic_res
 
-    # Try LLMs for nuanced edge cases
+    # Escalate uncertain or ambiguous goals to schema-validated LLM fallback chain
     result = await _try_gemini(goal_text, roles, skills)
     if result:
         return result

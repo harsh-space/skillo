@@ -162,6 +162,8 @@ def test_path_generator_only_uses_verified_catalog_urls():
             assert step.resource.resource_status == "verified"
 
 
+# ── Issue #7, #10, #11 Regression Tests ──────────────────────────────────────
+
 def test_path_generator_marks_missing_resource_unavailable_no_fake_url():
     with patch("app.services.path_generator.rank_resources_for_skill", return_value=[]):
         steps = generate_learning_path(
@@ -172,6 +174,37 @@ def test_path_generator_marks_missing_resource_unavailable_no_fake_url():
     for step in steps:
         assert step.resource.resource_status == "unavailable"
         assert step.resource.url is None
+
+
+def test_goal_parser_escalates_uncertain_parse_to_llm():
+    import asyncio
+    from unittest.mock import AsyncMock
+    from app.models.schemas import GoalParseResponse
+    from app.services.goal_parser import parse_goal
+
+    low_conf = GoalParseResponse(
+        target_role="Backend Developer",
+        target_role_id="role_backend_developer",
+        target_skills=["Python (advanced)"],
+        parsed_intent="Extracted career objective: Backend Developer (low confidence, cosine: 0.12)",
+        confidence=0.12,
+        is_ambiguous=False,
+    )
+    llm_res = GoalParseResponse(
+        target_role="AI Engineer",
+        target_role_id="role_ai_engineer",
+        target_skills=["LLM Applications & RAG Systems"],
+        parsed_intent="Gemini Flash: AI focus",
+        model_used="Gemini Flash",
+    )
+
+    with patch("app.services.goal_parser._semantic_embed_parse", return_value=low_conf), \
+         patch("app.services.goal_parser._try_gemini", new=AsyncMock(return_value=llm_res)) as mock_gem:
+        result = asyncio.run(parse_goal("something super vague"))
+
+    mock_gem.assert_called_once()
+    assert result.target_role_id == "role_ai_engineer"
+    assert result.model_used == "Gemini Flash"
 
 
 def test_llm_goal_validation_rejects_hallucinated_role():
