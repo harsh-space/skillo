@@ -36,9 +36,10 @@ class GoalParseResponse(BaseModel):
 class ResourceInfo(BaseModel):
     resource_id: str
     title: str
-    url: str
+    url: Optional[str] = None
     type: str = "course"  # course | project | assessment
     is_remedial: bool = False
+    resource_status: str = "verified"  # verified | unavailable
 
 
 class RoadmapStep(BaseModel):

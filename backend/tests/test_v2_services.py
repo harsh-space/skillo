@@ -159,3 +159,16 @@ def test_path_generator_only_uses_verified_catalog_urls():
         assert steps
         for step in steps:
             assert step.resource.url in verified_urls
+            assert step.resource.resource_status == "verified"
+
+
+def test_path_generator_marks_missing_resource_unavailable_no_fake_url():
+    with patch("app.services.path_generator.rank_resources_for_skill", return_value=[]):
+        steps = generate_learning_path(
+            missing_skill_ids=["REST APIs"],
+            current_skill_ids=[],
+        )
+    assert steps
+    for step in steps:
+        assert step.resource.resource_status == "unavailable"
+        assert step.resource.url is None

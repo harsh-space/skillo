@@ -168,9 +168,10 @@ export interface Role {
 export interface ResourceInfo {
   resource_id: string;
   title: string;
-  url: string;
+  url: string | null;
   type: 'course' | 'project' | 'assessment';
   is_remedial: boolean;
+  resource_status?: 'verified' | 'unavailable';
 }
 
 export interface RoadmapStep {

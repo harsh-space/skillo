@@ -205,28 +205,38 @@ export default function RoadmapTimeline({
                           </div>
                           <div className="min-w-0">
                             <span className="text-[10px] font-mono uppercase text-indigo-400 font-bold block">
-                              {step.resource.type || 'Course'}
+                              {step.resource.resource_status === 'unavailable' || !step.resource.url
+                                ? 'Resource Unavailable'
+                                : step.resource.type || 'Course'}
                             </span>
-                            <a
-                              href={step.resource.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-xs font-semibold text-slate-200 hover:text-indigo-400 truncate block transition-colors"
-                            >
-                              {step.resource.title}
-                            </a>
+                            {step.resource.url && step.resource.resource_status !== 'unavailable' ? (
+                              <a
+                                href={step.resource.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-xs font-semibold text-slate-200 hover:text-indigo-400 truncate block transition-colors"
+                              >
+                                {step.resource.title}
+                              </a>
+                            ) : (
+                              <span className="text-xs font-semibold text-slate-400 truncate block">
+                                {step.resource.title}
+                              </span>
+                            )}
                           </div>
                         </div>
 
-                        <a
-                          href={step.resource.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="shrink-0 p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
-                          title="Open Resource"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
+                        {step.resource.url && step.resource.resource_status !== 'unavailable' && (
+                          <a
+                            href={step.resource.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="shrink-0 p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
+                            title="Open Resource"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        )}
                       </div>
                     )}
                   </div>
