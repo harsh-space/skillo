@@ -119,3 +119,28 @@ test('malformed JSON recovers safely to empty list', () => {
   assert.deepEqual(ls.listSavedRoadmaps(), []);
   assert.equal(ls.getActiveRoadmap(), null);
 });
+
+test('updateSavedRoadmapStepsResult handles unsaved fallbackEntry with not_found reason', () => {
+  installMockStorage();
+  const unsavedEntry = {
+    id: 'rm_unsaved_1',
+    goal_text: 'Become backend dev',
+    current_skills: ['HTML'],
+    data: sampleRoadmap,
+    created_at: '2026-12-28T00:00:00.000Z',
+    updated_at: '2026-12-28T00:00:00.000Z',
+  };
+  const nextSteps = [{ ...sampleRoadmap.roadmap[0], status: 'completed', estimated_hours: 7 }];
+  const res = ls.updateSavedRoadmapStepsResult(
+    unsavedEntry.id,
+    nextSteps,
+    'Python (advanced)',
+    unsavedEntry
+  );
+  assert.ok(res);
+  assert.equal(res.saved, false);
+  assert.equal(res.reason, 'not_found');
+  assert.equal(res.updated.data.roadmap[0].status, 'completed');
+  assert.equal(res.updated.data.total_estimated_hours, 7);
+  assert.ok(res.updated.current_skills.includes('Python (advanced)'));
+});

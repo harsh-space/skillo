@@ -267,22 +267,22 @@ def test_fallback_goal_classification_matrix(monkeypatch):
     skills = db.list_documents("skills")
 
     cases = [
-        ("I want to become a backend developer", ("matched",), "role_backend_developer"),
-        ("I want to become a frontend engineer", ("matched",), "role_frontend_developer"),
-        ("I want to become a devops engineer", ("matched",), "role_devops_engineer"),
-        ("I want to become a machine learning engineer", ("matched",), "role_ml_engineer"),
-        ("I want to become an AI engineer", ("matched",), "role_ai_engineer"),
-        ("I want to ship production LLM retrieval systems using vector databases", ("matched",), "role_ai_engineer"),
-        ("I want to specialize in modern browser interfaces and CSS layouts", ("matched",), "role_frontend_developer"),
+        ("I want to become a backend developer", "matched", "role_backend_developer"),
+        ("I want to become a frontend engineer", "matched", "role_frontend_developer"),
+        ("I want to become a devops engineer", "matched", "role_devops_engineer"),
+        ("I want to become a machine learning engineer", "matched", "role_ml_engineer"),
+        ("I want to become an AI engineer", "matched", "role_ai_engineer"),
+        ("I want to ship production LLM retrieval systems using vector databases", "matched", "role_ai_engineer"),
+        ("I want to specialize in modern browser interfaces and CSS layouts", "matched", "role_frontend_developer"),
         # Both ML Engineer and AI Engineer share Python & Deep Learning in TF-IDF fallback
-        ("I want to train statistical classifiers and deep neural networks in Python", ("matched", "ambiguous"), "role_ml_engineer"),
-        ("I want to become a pediatric surgeon", ("out_of_scope",), None),
-        ("asdfghjkl", ("out_of_scope",), None),
-        ("I want to study history and sql", ("out_of_scope",), None),
+        ("I want to train statistical classifiers and deep neural networks in Python", "ambiguous", "role_ml_engineer"),
+        ("I want to become a pediatric surgeon", "out_of_scope", None),
+        ("asdfghjkl", "out_of_scope", None),
+        ("I want to study history and sql", "out_of_scope", None),
     ]
-    for query, exp_statuses, exp_role in cases:
+    for query, exp_status, exp_role in cases:
         res = goal_parser._semantic_embed_parse(query, roles, skills)
-        assert res.status in exp_statuses, f"Query={query!r}: expected status in {exp_statuses}, got {res.status}"
+        assert res.status == exp_status, f"Query={query!r}: expected status {exp_status}, got {res.status}"
         assert res.target_role_id == exp_role, f"Query={query!r}: expected role {exp_role}, got {res.target_role_id}"
 
 

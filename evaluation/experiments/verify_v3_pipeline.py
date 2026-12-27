@@ -521,6 +521,8 @@ def main():
     for k, ok in gates.items():
         print(f"    [{'PASS' if ok else 'FAIL'}] {k}")
     print(f"\n  Saved to: {out_path}")
+    if not all(gates.values()):
+        sys.exit(1)
 
 
 if __name__ == "__main__":
