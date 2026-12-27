@@ -2,14 +2,25 @@
  * Skillo AI v3 — Browser-Local Roadmap Persistence (`localStorage`)
  * =================================================================
  *
- * Stores generated roadmaps, quiz progress, and local history strictly in the
- * user's browser — zero accounts, zero Firebase, zero server-side storage.
+ * Schema (`STORAGE_KEY = "skillo_v3_roadmaps"`):
+ *   {
+ *     version: 1,
+ *     activeId: string | null,
+ *     roadmaps: SavedRoadmapEntry[]   // max 30 most recent entries
+ *   }
+ *
+ * Limitations (deliberate stateless trade-off):
+ *   - Progress is scoped to one browser & device (no account sync).
+ *   - Clearing site data removes saved roadmaps.
+ *   - Malformed/corrupted or unsupported-version payloads recover safely to an
+ *     empty state without throwing.
  */
 
 import type { RoadmapData, RoadmapStep } from './api';
 
-const STORAGE_KEY = 'skillo_v3_roadmaps';
-const SCHEMA_VERSION = 1;
+export const STORAGE_KEY = 'skillo_v3_roadmaps';
+export const SCHEMA_VERSION = 1;
+export const MAX_SAVED_ROADMAPS = 30;
 
 export interface SavedRoadmapEntry {
   id: string;
@@ -26,26 +37,64 @@ interface StoredState {
   roadmaps: SavedRoadmapEntry[];
 }
 
-function readState(): StoredState {
-  if (typeof window === 'undefined') {
-    return { version: SCHEMA_VERSION, activeId: null, roadmaps: [] };
+function emptyState(): StoredState {
+  return { version: SCHEMA_VERSION, activeId: null, roadmaps: [] };
+}
+
+function isValidEntry(value: unknown): value is SavedRoadmapEntry {
+  if (!value || typeof value !== 'object') return false;
+  const e = value as Partial<SavedRoadmapEntry>;
+  return (
+    typeof e.id === 'string' &&
+    e.id.length > 0 &&
+    typeof e.goal_text === 'string' &&
+    Array.isArray(e.current_skills) &&
+    !!e.data &&
+    typeof e.data === 'object' &&
+    typeof e.data.target_role_id === 'string' &&
+    Array.isArray(e.data.roadmap) &&
+    typeof e.updated_at === 'string'
+  );
+}
+
+/** Migrate legacy/unversioned stored payloads into the current schema version. */
+function migrateState(raw: unknown): StoredState {
+  if (!raw || typeof raw !== 'object') return emptyState();
+  const obj = raw as Partial<StoredState>;
+
+  // Future schema migrations can branch explicitly on `obj.version` here.
+  if (obj.version !== undefined && typeof obj.version !== 'number') {
+    return emptyState();
   }
+  if (typeof obj.version === 'number' && obj.version > SCHEMA_VERSION) {
+    // Unknown future schema: refuse to overwrite destructively by returning empty view.
+    console.warn(`[LocalStorage] Unsupported future schema version ${obj.version}.`);
+    return emptyState();
+  }
+
+  const validRoadmaps = Array.isArray(obj.roadmaps)
+    ? obj.roadmaps.filter(isValidEntry).slice(0, MAX_SAVED_ROADMAPS)
+    : [];
+
+  const activeExists =
+    typeof obj.activeId === 'string' && validRoadmaps.some((r) => r.id === obj.activeId);
+
+  return {
+    version: SCHEMA_VERSION,
+    activeId: activeExists ? (obj.activeId as string) : validRoadmaps[0]?.id || null,
+    roadmaps: validRoadmaps,
+  };
+}
+
+function readState(): StoredState {
+  if (typeof window === 'undefined') return emptyState();
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return { version: SCHEMA_VERSION, activeId: null, roadmaps: [] };
-    }
-    const parsed = JSON.parse(raw) as StoredState;
-    if (!parsed || !Array.isArray(parsed.roadmaps)) {
-      return { version: SCHEMA_VERSION, activeId: null, roadmaps: [] };
-    }
-    return {
-      version: SCHEMA_VERSION,
-      activeId: parsed.activeId || null,
-      roadmaps: parsed.roadmaps,
-    };
+    if (!raw) return emptyState();
+    const parsed = JSON.parse(raw);
+    return migrateState(parsed);
   } catch {
-    return { version: SCHEMA_VERSION, activeId: null, roadmaps: [] };
+    return emptyState();
   }
 }
 
@@ -93,8 +142,7 @@ export function saveRoadmap(
     updated_at: now,
   };
 
-  // Keep up to 30 most recent roadmaps locally so storage stays lean
-  const nextList = [entry, ...state.roadmaps].slice(0, 30);
+  const nextList = [entry, ...state.roadmaps].slice(0, MAX_SAVED_ROADMAPS);
   writeState({ version: SCHEMA_VERSION, activeId: id, roadmaps: nextList });
   return entry;
 }

@@ -19,14 +19,34 @@ PIPELINE_VERSION = "3.0.0"
 async def generate_recommendation(req: RecommendRequest):
     """
     Stateless roadmap generation.
-    Accepts `target_role_id` directly or resolves `goal_text` on the fly, runs
-    hybrid skill-gap analysis, builds a stage-annotated prerequisite DAG roadmap,
-    and attaches fast deterministic grounded explanations.
+    - When `target_role_id` is supplied, validates it against the taxonomy.
+    - When only `goal_text` is supplied, enforces goal-parser status checks:
+        * `out_of_scope` -> HTTP 422 (no unsupported roadmap generated)
+        * `ambiguous`    -> HTTP 409 with structured `candidate_roles` (requires explicit selection)
+        * `matched`      -> proceeds to roadmap generation
     Nothing is stored server-side — the client persists roadmaps in localStorage.
     """
     target_role_id = req.target_role_id
     if not target_role_id and req.goal_text:
         parsed = await parse_goal(req.goal_text)
+        if parsed.status == "out_of_scope" or not parsed.target_role_id:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "GOAL_OUT_OF_SCOPE",
+                    "message": parsed.parsed_intent or "Goal does not match any supported career role.",
+                    "candidate_roles": [c.model_dump() for c in parsed.candidate_roles],
+                },
+            )
+        if parsed.status == "ambiguous":
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": "GOAL_AMBIGUOUS",
+                    "message": parsed.parsed_intent or "Goal closely matches multiple roles. Please choose target_role_id explicitly.",
+                    "candidate_roles": [c.model_dump() for c in parsed.candidate_roles],
+                },
+            )
         target_role_id = parsed.target_role_id
 
     if not target_role_id:
@@ -57,7 +77,7 @@ async def generate_recommendation(req: RecommendRequest):
         preferred_type=req.preferred_type or "course",
     )
 
-    # 3. Deterministic fact-grounded explanations (fast, zero hallucination)
+    # 3. Deterministic fact-grounded explanations (fast, zero ungrounded entity risk)
     for step in raw_steps:
         step.explanation = _template_grounded_explanation(step, role_name, raw_steps)
 

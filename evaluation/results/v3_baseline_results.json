@@ -1,11 +1,13 @@
 {
   "version": "v3.0.0",
   "provenance": {
-    "git_sha": "13469b5",
+    "git_sha": "668986b",
     "embedding_backend": "sentence-transformers:all-MiniLM-L6-v2",
+    "dense_embeddings_active": true,
+    "fallback_active": false,
     "python_version": "3.13.15",
     "platform": "Windows-11-10.0.26300-SP0",
-    "timestamp": "2026-12-27T16:28:17Z",
+    "timestamp": "2026-12-27T17:45:16Z",
     "thresholds": {
       "dense_confidence": 0.21,
       "dense_ambiguity_margin": 0.06,
@@ -26,12 +28,53 @@
     "macro_precision": 0.9345,
     "macro_recall": 0.925,
     "macro_f1": 0.921,
-    "p50_latency_ms": 48.48,
-    "p95_latency_ms": 56.36,
+    "p50_latency_ms": 19.17,
+    "p95_latency_ms": 24.51,
     "ambiguous_total": 4,
     "ambiguous_detected": 3,
+    "ambiguous_detection_rate": 0.75,
     "out_of_scope_total": 6,
-    "out_of_scope_rejected": 4
+    "out_of_scope_rejected": 4,
+    "out_of_scope_rejection_rate": 0.6667,
+    "supported_failures": [
+      {
+        "query": "mchine lerning engineerng",
+        "expected": "role_ml_engineer",
+        "predicted": "role_ai_engineer",
+        "status": "matched"
+      },
+      {
+        "query": "I want to build web apps using containerization, microservices, and automation pipelines",
+        "expected": "role_devops_engineer",
+        "predicted": "role_fullstack_developer",
+        "status": "ambiguous"
+      },
+      {
+        "query": "I want to work with neural networks and statistical modeling",
+        "expected": "role_ml_engineer",
+        "predicted": null,
+        "status": "out_of_scope"
+      }
+    ],
+    "ambiguous_misses": [
+      {
+        "query": "I want to use FastAPI to build microservices deployed on AWS with Kubernetes",
+        "status": "matched",
+        "confidence": 0.3118
+      }
+    ],
+    "out_of_scope_misses": [
+      {
+        "query": "I want to become a data engineer building ETL pipelines and Kafka streams",
+        "predicted": "role_devops_engineer",
+        "confidence": 0.3872
+      },
+      {
+        "query": "I want to work as a mobile developer for iOS and Android apps",
+        "predicted": "role_frontend_developer",
+        "confidence": 0.4003
+      }
+    ]
   },
   "skill_gap_analysis": {
     "tp": 10,
@@ -41,7 +84,7 @@
     "precision": 1.0,
     "recall": 1.0,
     "f1": 1.0,
-    "p50_latency_ms": 48.52,
+    "p50_latency_ms": 18.09,
     "partial_flagged": 8,
     "partial_total": 10,
     "partial_recall": 0.8,
@@ -127,10 +170,12 @@
     "is_dag": true,
     "roles_checked": 6,
     "total_violations": 0,
-    "invalid_catalog_urls": 0,
+    "prerequisite_closure_violations": 0,
+    "non_catalog_urls": 0,
     "missing_stage_or_hours": 0
   },
   "xai_grounding": {
+    "scope_note": "Tests structured schema & referenced entity validation only; does not prove arbitrary free-text entailment.",
     "adversarial_total": 4,
     "adversarial_rejected": 4,
     "valid_accepted": true
@@ -138,13 +183,16 @@
   "gates": {
     "goal_accuracy_ge_0_90": true,
     "goal_macro_f1_ge_0_90": true,
+    "goal_ambiguous_detection_ge_0_50": true,
+    "goal_out_of_scope_rejection_ge_0_50": true,
     "skill_f1_ge_0_95": true,
     "resource_mrr_at_3_ge_0_85": true,
     "roadmap_zero_violations": true,
     "roadmap_is_dag": true,
-    "catalog_100pct_valid_urls": true,
+    "roadmap_prerequisite_closure_valid": true,
+    "catalog_url_membership_100pct": true,
     "roadmap_stages_and_hours_present": true,
-    "xai_100pct_adversarial_rejected": true
+    "xai_structured_adversarial_rejected": true
   },
   "all_gates_passed": true
 }

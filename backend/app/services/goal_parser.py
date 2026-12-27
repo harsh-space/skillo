@@ -14,6 +14,15 @@ from app.services.embedding_service import encode_text, get_cached_embeddings, g
 
 logger = logging.getLogger(__name__)
 
+# Empirically calibrated on the 40-case `goal_classification_benchmark.json`
+# (30 supported, 4 ambiguous, 6 out-of-scope) using `all-MiniLM-L6-v2`:
+#   - At 0.35: rejected 9 valid short/paraphrased queries (70.0% accuracy).
+#   - At 0.21: 29/30 supported queries pass (>= 0.216) while 4/6 out-of-scope
+#     queries ('?', 'asdfghjkl', cybersecurity, pediatric surgeon) are rejected
+#     (<= 0.201). Remaining 2 OOS queries (data engineer, mobile dev) share core
+#     tech vocabulary with cloud/frontend roles.
+#   - Margin 0.06 flags 3/4 ambiguous multi-role queries for user disambiguation.
+# Re-calibrate whenever the role taxonomy or embedding model changes.
 DENSE_CONFIDENCE_THRESHOLD = 0.21
 DENSE_AMBIGUITY_MARGIN = 0.06
 

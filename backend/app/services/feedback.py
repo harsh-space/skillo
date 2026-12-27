@@ -2,15 +2,39 @@
 Skillo AI v3 — Stateless Adaptive Feedback Engine
 =================================================
 
-Applies deterministic rule-based adaptive re-ranking directly on the caller's
-roadmap steps without any server-side persistence:
-  - quiz_score < 50: Inserts a verified remedial refresher step immediately after
-    (never fabricates external URLs — marks unavailable if absent from catalog).
-  - quiz_score >= 90: Marks step complete and flags directly downstream step for fast-track.
-  - event == 'completed' or quiz_score >= 50: Marks step complete and advances next step.
+Applies deterministic rule-based adaptation directly on the caller's roadmap
+steps without any server-side persistence.
+
+Score & Event Policy
+--------------------
+- `event == "quiz_score"` with `value < 50`:
+    Inserts a single remedial refresher step immediately after the target step
+    (idempotent: repeated low scores on the same step do NOT insert duplicate
+    remedial refreshers). Remedial resources are pulled strictly from the curated
+    catalog; if none exists, `url=None` and `resource_status="unavailable"`
+    (never fabricates an external URL).
+- `event == "quiz_score"` with `50 <= value < 90`:
+    Marks the target step `completed` and advances the next non-completed step
+    to `in_progress`.
+- `event == "quiz_score"` with `value >= 90`:
+    Marks the target step `completed`, advances the next non-completed step, and
+    appends a single fast-track note to the first directly dependent downstream
+    step (idempotent: never duplicates the note on repeated calls).
+- `event == "completed"`:
+    Same completion behavior as `50 <= value < 90`.
+- `event == "skipped"`:
+    Marks the target step `skippable` and advances the next non-completed step
+    without adding it to `newly_mastered_skill`. Downstream prerequisites remain
+    visible in the roadmap.
+
+Input Validation
+----------------
+Because the backend is stateless, caller-supplied steps are checked against the
+read-only taxonomy (`skills` and `resources` URLs) before applying adaptations.
 """
 
 from typing import List
+from fastapi import HTTPException
 from app.services.db import db
 from app.models.schemas import (
     FeedbackRequest,
@@ -20,8 +44,27 @@ from app.models.schemas import (
 )
 
 
+def _validate_steps_against_taxonomy(steps: List[RoadmapStep]) -> None:
+    """Reject malformed client-supplied roadmap steps with unknown skills or non-catalog URLs."""
+    valid_skill_ids = {s["skill_id"] for s in db.list_documents("skills")}
+    valid_urls = {r["url"] for r in db.list_documents("resources") if r.get("url")}
+
+    for s in steps:
+        if s.skill_id not in valid_skill_ids:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Unknown skill_id '{s.skill_id}' in submitted roadmap steps.",
+            )
+        if s.resource.resource_status == "verified" and s.resource.url is not None:
+            if s.resource.url not in valid_urls:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Resource URL for '{s.skill_id}' is not in the verified catalog.",
+                )
+
+
 def handle_feedback(req: FeedbackRequest) -> FeedbackResponse:
-    """Stateless adaptation over the passed-in roadmap steps."""
+    """Stateless adaptation over validated, caller-supplied roadmap steps."""
     steps: List[RoadmapStep] = [s.model_copy(deep=True) for s in req.steps]
 
     if not steps:
@@ -30,6 +73,8 @@ def handle_feedback(req: FeedbackRequest) -> FeedbackResponse:
             adaptation_applied="none",
             updated_roadmap=[],
         )
+
+    _validate_steps_against_taxonomy(steps)
 
     target_step_idx = next((i for i, s in enumerate(steps) if s.step_id == req.step_id), None)
     if target_step_idx is None:
@@ -44,7 +89,7 @@ def handle_feedback(req: FeedbackRequest) -> FeedbackResponse:
     adaptation_type = "status_update"
     newly_mastered_skill = None
 
-    # RULE 1: quiz_score < 50 -> Insert Remedial Resource Step (closed catalog invariant)
+    # RULE 1: quiz_score < 50 -> Insert Remedial Resource Step (idempotent, closed catalog)
     if req.event == "quiz_score" and req.value is not None and req.value < 50:
         adaptation_type = "remedial_insertion"
         adaptation_message = (
@@ -58,7 +103,12 @@ def handle_feedback(req: FeedbackRequest) -> FeedbackResponse:
             and steps[target_step_idx + 1].skill_id == curr_step.skill_id
         )
 
-        if not has_remedial_next:
+        if has_remedial_next:
+            adaptation_message = (
+                f"Quiz score of {req.value}% below threshold (50%). "
+                f"Remedial refresher for {curr_step.skill_name} is already present."
+            )
+        else:
             all_resources = db.list_documents("resources")
             remedial_res = next(
                 (r for r in all_resources if r.get("skill_id") == curr_step.skill_id and r.get("is_remedial")),
@@ -66,6 +116,7 @@ def handle_feedback(req: FeedbackRequest) -> FeedbackResponse:
             )
 
             if remedial_res and remedial_res.get("url"):
+                est_hours = float(remedial_res.get("estimated_hours", 4.0))
                 res_obj = ResourceInfo(
                     resource_id=remedial_res["resource_id"],
                     title=remedial_res["title"],
@@ -74,11 +125,11 @@ def handle_feedback(req: FeedbackRequest) -> FeedbackResponse:
                     is_remedial=True,
                     resource_status="verified",
                     difficulty=remedial_res.get("difficulty", "beginner"),
-                    estimated_hours=remedial_res.get("estimated_hours", 4.0),
+                    estimated_hours=est_hours,
                 )
-                est_hours = float(remedial_res.get("estimated_hours", 4.0))
             else:
                 # Strict ADR-0003 invariant: NEVER fabricate an external URL.
+                est_hours = 3.0
                 res_obj = ResourceInfo(
                     resource_id=f"res_{curr_step.skill_id}_remedial_unavailable",
                     title=f"Verified remedial resource pending for {curr_step.skill_name}",
@@ -87,9 +138,8 @@ def handle_feedback(req: FeedbackRequest) -> FeedbackResponse:
                     is_remedial=True,
                     resource_status="unavailable",
                     difficulty="beginner",
-                    estimated_hours=3.0,
+                    estimated_hours=est_hours,
                 )
-                est_hours = 3.0
 
             remedial_step = RoadmapStep(
                 step_id=f"step_{curr_step.step}_remedial_{curr_step.skill_id}",
@@ -133,7 +183,7 @@ def handle_feedback(req: FeedbackRequest) -> FeedbackResponse:
                     next_step.explanation += suffix
                 break
 
-    # RULE 3: Step completed (explicit or quiz >= 50)
+    # RULE 3: Step completed (explicit or 50 <= quiz_score < 90)
     elif req.event == "completed" or (req.event == "quiz_score" and req.value is not None and req.value >= 50):
         adaptation_type = "step_completed"
         curr_step.status = "completed"

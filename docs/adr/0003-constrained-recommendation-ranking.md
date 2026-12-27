@@ -23,7 +23,7 @@ We implement a **constrained multi-factor scoring and ranking algorithm** (`serv
    Where:
    - $S_{\text{relevance}}$: Vector similarity between milestone skill embedding and resource tags/description.
    - $S_{\text{difficulty}}$: Penalty distance between learner proficiency level $l$ and resource difficulty target.
-   - $S_{\text{quality}}$: Seed quality score and community review weight.
+   - $S_{\text{quality}}$: Resource-type quality prior (`course = 1.0`, `project = 0.90`, `assessment = 0.80`) rather than external community review scores.
    - $S_{\text{format}}$: Learner preference alignment (video vs documentation vs interactive coding).
 
 ---

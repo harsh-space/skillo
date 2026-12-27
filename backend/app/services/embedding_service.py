@@ -11,6 +11,7 @@ Provides cached local `all-MiniLM-L6-v2` embeddings with a low-memory priority o
 import logging
 import os
 import threading
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -28,6 +29,8 @@ _model: Any = None
 _model_kind: Optional[str] = None  # "fastembed" | "sentence_transformers" | None
 _load_attempted = False
 _backend_name = "unavailable"
+_load_duration_ms: Optional[float] = None
+_fallback_reason: Optional[str] = None
 
 # Simple in-memory vector cache keyed by namespace -> (signature, keys, matrix)
 _vector_cache: Dict[str, Tuple[str, List[str], np.ndarray]] = {}
@@ -45,7 +48,7 @@ def _l2_normalize(matrix: np.ndarray) -> np.ndarray:
 
 def get_dense_model() -> Any:
     """Lazily load ONNX `fastembed` first, then `sentence-transformers` if present."""
-    global _model, _model_kind, _load_attempted, _backend_name
+    global _model, _model_kind, _load_attempted, _backend_name, _load_duration_ms, _fallback_reason
     if _load_attempted:
         return _model
 
@@ -53,15 +56,18 @@ def get_dense_model() -> Any:
         if _load_attempted:
             return _model
         _load_attempted = True
+        t0 = time.perf_counter()
 
         if os.getenv("SKILLO_DISABLE_DENSE_EMBEDDINGS", "0") == "1":
             logger.info("[EmbeddingService] Dense embeddings disabled via env flag.")
             _model = None
             _model_kind = None
             _backend_name = "disabled"
+            _fallback_reason = "disabled_via_env"
+            _load_duration_ms = round((time.perf_counter() - t0) * 1000, 2)
             return None
 
-        # 1. Primary: fastembed (ONNX Runtime, zero PyTorch)
+        # 1. Primary: fastembed (ONNX Runtime, zero PyTorch — matches Dockerfile)
         try:
             from fastembed import TextEmbedding
 
@@ -72,7 +78,9 @@ def get_dense_model() -> Any:
             _model = TextEmbedding(**kwargs)
             _model_kind = "fastembed"
             _backend_name = f"fastembed:{FASTEMBED_MODEL}"
-            logger.info("[EmbeddingService] Loaded %s via fastembed (ONNX).", FASTEMBED_MODEL)
+            _fallback_reason = None
+            _load_duration_ms = round((time.perf_counter() - t0) * 1000, 2)
+            logger.info("[EmbeddingService] Loaded %s via fastembed (ONNX) in %.1fms.", FASTEMBED_MODEL, _load_duration_ms)
             return _model
         except Exception as exc:
             logger.info("[EmbeddingService] fastembed unavailable (%s); trying sentence-transformers.", exc)
@@ -85,14 +93,18 @@ def get_dense_model() -> Any:
                 _model = SentenceTransformer(ST_MODEL, local_files_only=True)
                 _model_kind = "sentence_transformers"
                 _backend_name = f"sentence-transformers:{ST_MODEL}"
-                logger.info("[EmbeddingService] Loaded %s from local cache.", ST_MODEL)
+                _fallback_reason = None
+                _load_duration_ms = round((time.perf_counter() - t0) * 1000, 2)
+                logger.info("[EmbeddingService] Loaded %s from local cache in %.1fms.", ST_MODEL, _load_duration_ms)
             except Exception:
                 if os.getenv("HF_HUB_OFFLINE") == "1" or os.getenv("TRANSFORMERS_OFFLINE") == "1":
                     raise
                 _model = SentenceTransformer(ST_MODEL)
                 _model_kind = "sentence_transformers"
                 _backend_name = f"sentence-transformers:{ST_MODEL}"
-                logger.info("[EmbeddingService] Loaded %s.", ST_MODEL)
+                _fallback_reason = None
+                _load_duration_ms = round((time.perf_counter() - t0) * 1000, 2)
+                logger.info("[EmbeddingService] Loaded %s in %.1fms.", ST_MODEL, _load_duration_ms)
             return _model
         except Exception as exc:
             logger.warning(
@@ -102,6 +114,8 @@ def get_dense_model() -> Any:
             _model = None
             _model_kind = None
             _backend_name = "fallback_tfidf"
+            _fallback_reason = f"dense_unavailable: {type(exc).__name__}"
+            _load_duration_ms = round((time.perf_counter() - t0) * 1000, 2)
 
     return _model
 
@@ -110,6 +124,20 @@ def get_embedding_backend() -> str:
     """Return active embedding backend identifier."""
     get_dense_model()
     return _backend_name
+
+
+def get_embedding_diagnostics() -> Dict[str, Any]:
+    """Return runtime diagnostics distinguishing dense mode from TF-IDF fallback."""
+    get_dense_model()
+    dense_active = _model is not None and _model_kind in ("fastembed", "sentence_transformers")
+    return {
+        "backend": _backend_name,
+        "model_kind": _model_kind,
+        "dense_embeddings_active": dense_active,
+        "fallback_active": not dense_active,
+        "load_duration_ms": _load_duration_ms,
+        "fallback_reason": _fallback_reason,
+    }
 
 
 def encode_texts(texts: List[str]) -> Optional[np.ndarray]:

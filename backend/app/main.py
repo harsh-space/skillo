@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import goal, recommend, feedback, explain, taxonomy
 from app.services.db import db
-from app.services.embedding_service import get_embedding_backend
+from app.services.embedding_service import get_embedding_diagnostics
 from app.services.gap_analysis import get_embedding_model
 
 
@@ -40,7 +40,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS configuration for cross-domain frontend (Vercel & local dev)
+# CORS configuration for cross-domain frontend (Vercel & local dev).
+# Stateless API requires no cookies or credentialed requests.
 _raw_origins = os.getenv(
     "ALLOWED_ORIGINS",
     "http://localhost:3000,http://127.0.0.1:3000,https://skillo-ai.vercel.app,https://skillo-frontend-amber.vercel.app",
@@ -56,9 +57,9 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
     allow_origin_regex=VERCEL_ORIGIN_REGEX,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS", "HEAD"],
+    allow_headers=["Content-Type", "Accept"],
 )
 
 API_PREFIX = "/api/v1"
@@ -87,11 +88,20 @@ def root():
 def health_check():
     taxonomy_ready = db.is_loaded
     counts = db.counts()
-    backend = get_embedding_backend()
+    emb_diag = get_embedding_diagnostics()
+    overall = (
+        "unhealthy"
+        if not taxonomy_ready
+        else ("healthy" if emb_diag["dense_embeddings_active"] else "degraded")
+    )
     return {
-        "status": "healthy" if taxonomy_ready else "degraded",
+        "status": overall,
         "version": "3.0.0",
         "taxonomy_loaded": taxonomy_ready,
         "taxonomy_counts": counts,
-        "embedding_backend": backend,
+        "embedding_backend": emb_diag["backend"],
+        "dense_embeddings_active": emb_diag["dense_embeddings_active"],
+        "fallback_active": emb_diag["fallback_active"],
+        "load_duration_ms": emb_diag["load_duration_ms"],
+        "fallback_reason": emb_diag["fallback_reason"],
     }

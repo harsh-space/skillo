@@ -20,6 +20,15 @@ from app.services.embedding_service import (
     get_cached_embeddings,
 )
 
+# Multi-factor weights (sum = 1.00):
+#   - W_RELEVANCE (0.45): Dominates so topical match always outweighs format.
+#   - W_DIFFICULTY (0.25): Aligns resource depth with learner `gap_score`
+#       target_diff = 0.15 if prefer_remedial else (0.35 + 0.45 * gap_score)
+#       Examples: gap_score=0.0 -> target 0.35 (beginner/early-intermediate);
+#                 gap_score=0.8 -> target 0.71 (intermediate/advanced).
+#   - W_QUALITY (0.20): Type-based quality prior (course=1.0, project=0.90,
+#       assessment=0.80) — NOT external community review scores.
+#   - W_FORMAT (0.10): Light tie-breaker honoring caller `preferred_type`.
 W_RELEVANCE = 0.45
 W_DIFFICULTY = 0.25
 W_QUALITY = 0.20

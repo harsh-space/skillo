@@ -3,14 +3,16 @@ Skillo AI v3 — End-to-End Pipeline Evaluation & Acceptance Gates
 =================================================================
 
 Evaluates the actual stateless v3 backend services with full provenance:
-  - Goal Classification: ALL 40 cases (supported, ambiguous, out-of-scope separately)
+  - Goal Classification: ALL 40 cases (supported, ambiguous, out-of-scope gated separately)
   - Skill Gap Analysis: Binary P/R/F1 + Partial-match recall
   - Resource Ranking: MRR@3 & Precision@1 over curated relevance judgments
-  - Roadmap DAG Invariants: cycles, unknown nodes, duplicates, closure, catalog URLs
-  - Adversarial XAI Grounding: 100% rejection of ungrounded/malformed LLM payloads
+  - Roadmap DAG Invariants: acyclicity, duplicates, unknown nodes, full recursive
+    prerequisite closure, catalog URL membership, and stage/hours presence
+  - XAI Structured Guardrail: rejects malformed JSON, short output, and unapproved
+    prerequisite/downstream references (does NOT claim arbitrary free-text NLP proof)
 
 Writes `evaluation/results/v3_baseline_results.json` with git SHA, dataset
-hashes, embedding backend, and threshold configuration.
+hashes, embedding backend, fallback flag, and threshold configuration.
 """
 
 import hashlib
@@ -36,7 +38,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PROJECT_ROOT / "backend"))
 
 from backend.app.services.db import db
-from backend.app.services.embedding_service import get_embedding_backend
+from backend.app.services.embedding_service import get_embedding_diagnostics
 from backend.app.services.goal_parser import (
     DENSE_AMBIGUITY_MARGIN,
     DENSE_CONFIDENCE_THRESHOLD,
@@ -81,11 +83,11 @@ def eval_goals():
     ambiguous = [c for c in dataset if c.get("type") == "ambiguous"]
     out_of_scope = [c for c in dataset if c.get("expected_role_id") is None and c.get("type") != "ambiguous"]
 
-    # 1. Supported single-label classification
     role_ids = sorted({c["expected_role_id"] for c in supported})
     confusion = {e: {p: 0 for p in role_ids} for e in role_ids}
     latencies = []
     correct = 0
+    supported_failures = []
     for c in supported:
         t0 = time.perf_counter()
         parsed = _semantic_embed_parse(c["query"], roles, skills)
@@ -94,6 +96,8 @@ def eval_goals():
         exp = c["expected_role_id"]
         if pred == exp:
             correct += 1
+        else:
+            supported_failures.append({"query": c["query"], "expected": exp, "predicted": pred, "status": parsed.status})
         if pred in confusion[exp]:
             confusion[exp][pred] += 1
 
@@ -109,19 +113,23 @@ def eval_goals():
         rs.append(r)
         f1s.append(f1)
 
-    # 2. Ambiguous cases (detected as ambiguous OR returned >=2 candidates)
     amb_detected = 0
+    amb_misses = []
     for c in ambiguous:
         parsed = _semantic_embed_parse(c["query"], roles, skills)
         if parsed.is_ambiguous or parsed.status == "ambiguous":
             amb_detected += 1
+        else:
+            amb_misses.append({"query": c["query"], "status": parsed.status, "confidence": parsed.confidence})
 
-    # 3. Out-of-scope / null rejection
     oos_rejected = 0
+    oos_misses = []
     for c in out_of_scope:
         parsed = _semantic_embed_parse(c["query"], roles, skills)
         if parsed.status == "out_of_scope" or parsed.target_role_id is None:
             oos_rejected += 1
+        else:
+            oos_misses.append({"query": c["query"], "predicted": parsed.target_role_id, "confidence": parsed.confidence})
 
     p50 = statistics.median(latencies)
     p95 = sorted(latencies)[min(int(0.95 * len(latencies)), len(latencies) - 1)]
@@ -137,8 +145,13 @@ def eval_goals():
         "p95_latency_ms": round(p95, 2),
         "ambiguous_total": len(ambiguous),
         "ambiguous_detected": amb_detected,
+        "ambiguous_detection_rate": round(amb_detected / max(len(ambiguous), 1), 4),
         "out_of_scope_total": len(out_of_scope),
         "out_of_scope_rejected": oos_rejected,
+        "out_of_scope_rejection_rate": round(oos_rejected / max(len(out_of_scope), 1), 4),
+        "supported_failures": supported_failures,
+        "ambiguous_misses": amb_misses,
+        "out_of_scope_misses": oos_misses,
     }
 
 
@@ -250,13 +263,12 @@ def eval_roadmaps():
     resources = db.list_documents("resources")
     skill_ids = {s["skill_id"] for s in skills}
     res_urls = {r["url"] for r in resources if r.get("url")}
-    prereq_map = {}
-    for p in db.list_documents("prerequisites"):
-        prereq_map.setdefault(p["to_skill_id"], set()).add(p["from_skill_id"])
 
     violations = 0 if is_dag else 1
-    invalid_urls = 0
+    closure_violations = 0
+    non_catalog_urls = 0
     missing_stage_or_hours = 0
+
     for role in roles:
         gap = run_gap_analysis([], role["role_id"])
         steps = generate_learning_path(
@@ -271,25 +283,29 @@ def eval_roadmaps():
             if s.skill_id not in skill_ids:
                 violations += 1
             if s.resource.url is not None and s.resource.url not in res_urls:
-                invalid_urls += 1
+                non_catalog_urls += 1
             if not s.difficulty_stage or s.estimated_hours <= 0:
                 missing_stage_or_hours += 1
-            for pre in prereq_map.get(s.skill_id, set()):
-                if pre in ids and ids.index(pre) > i:
-                    violations += 1
+            # Full recursive prerequisite-closure & ordering check
+            if s.skill_id in g:
+                for anc in nx.ancestors(g, s.skill_id):
+                    if anc not in ids[:i]:
+                        closure_violations += 1
+                        violations += 1
 
     return {
         "is_dag": is_dag,
         "roles_checked": len(roles),
         "total_violations": violations,
-        "invalid_catalog_urls": invalid_urls,
+        "prerequisite_closure_violations": closure_violations,
+        "non_catalog_urls": non_catalog_urls,
         "missing_stage_or_hours": missing_stage_or_hours,
     }
 
 
 def eval_xai_grounding():
     adversarial_payloads = [
-        'not json at all',
+        "not json at all",
         '{"explanation": "Too short"}',
         json.dumps({
             "explanation": "Recommended after Quantum Computing and before Blockchain Architecture for your backend role.",
@@ -316,6 +332,7 @@ def eval_xai_grounding():
         ["REST APIs"],
     )
     return {
+        "scope_note": "Tests structured schema & referenced entity validation only; does not prove arbitrary free-text entailment.",
         "adversarial_total": len(adversarial_payloads),
         "adversarial_rejected": rejected,
         "valid_accepted": valid is not None,
@@ -323,10 +340,13 @@ def eval_xai_grounding():
 
 
 def main():
-    backend_name = get_embedding_backend()
-    print("=" * 64)
+    emb_diag = get_embedding_diagnostics()
+    backend_name = emb_diag["backend"]
+    print("=" * 66)
     print(f"  Skillo AI v3 Pipeline Verification ({backend_name})")
-    print("=" * 64)
+    if emb_diag["fallback_active"]:
+        print("  WARNING: Running in TF-IDF fallback mode (not dense release backend).")
+    print("=" * 66)
 
     gc = eval_goals()
     sg = eval_skill_gaps()
@@ -337,13 +357,16 @@ def main():
     gates = {
         "goal_accuracy_ge_0_90": gc["accuracy"] >= 0.90,
         "goal_macro_f1_ge_0_90": gc["macro_f1"] >= 0.90,
+        "goal_ambiguous_detection_ge_0_50": gc["ambiguous_detection_rate"] >= 0.50,
+        "goal_out_of_scope_rejection_ge_0_50": gc["out_of_scope_rejection_rate"] >= 0.50,
         "skill_f1_ge_0_95": sg["f1"] >= 0.95,
         "resource_mrr_at_3_ge_0_85": rr["mrr_at_3"] >= 0.85,
         "roadmap_zero_violations": rm["total_violations"] == 0,
         "roadmap_is_dag": rm["is_dag"],
-        "catalog_100pct_valid_urls": rm["invalid_catalog_urls"] == 0,
+        "roadmap_prerequisite_closure_valid": rm["prerequisite_closure_violations"] == 0,
+        "catalog_url_membership_100pct": rm["non_catalog_urls"] == 0,
         "roadmap_stages_and_hours_present": rm["missing_stage_or_hours"] == 0,
-        "xai_100pct_adversarial_rejected": xai["adversarial_rejected"] == xai["adversarial_total"],
+        "xai_structured_adversarial_rejected": xai["adversarial_rejected"] == xai["adversarial_total"],
     }
 
     report = {
@@ -351,6 +374,8 @@ def main():
         "provenance": {
             "git_sha": _git_sha(),
             "embedding_backend": backend_name,
+            "dense_embeddings_active": emb_diag["dense_embeddings_active"],
+            "fallback_active": emb_diag["fallback_active"],
             "python_version": platform.python_version(),
             "platform": platform.platform(),
             "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -380,12 +405,12 @@ def main():
         json.dump(report, f, indent=2)
 
     print(f"\n  Goal (supported)    : {gc['supported_correct']}/{gc['supported_total']} ({gc['accuracy']*100:.1f}%) | Macro F1: {gc['macro_f1']:.3f} | P50: {gc['p50_latency_ms']}ms")
-    print(f"  Goal (ambiguous)    : {gc['ambiguous_detected']}/{gc['ambiguous_total']} detected")
-    print(f"  Goal (out-of-scope) : {gc['out_of_scope_rejected']}/{gc['out_of_scope_total']} rejected")
+    print(f"  Goal (ambiguous)    : {gc['ambiguous_detected']}/{gc['ambiguous_total']} ({gc['ambiguous_detection_rate']*100:.0f}%)")
+    print(f"  Goal (out-of-scope) : {gc['out_of_scope_rejected']}/{gc['out_of_scope_total']} ({gc['out_of_scope_rejection_rate']*100:.0f}%)")
     print(f"  Skill Gap (binary)  : P={sg['precision']:.3f} R={sg['recall']:.3f} F1={sg['f1']:.3f} | Partial: {sg['partial_flagged']}/{sg['partial_total']} ({sg['partial_recall']*100:.0f}%)")
     print(f"  Resource Ranking    : MRR@3={rr['mrr_at_3']:.3f} | P@1={rr['precision_at_1']:.3f} ({rr['queries_evaluated']} queries)")
-    print(f"  Roadmaps & DAG      : DAG={rm['is_dag']} | {rm['total_violations']} violations | {rm['invalid_catalog_urls']} invalid URLs | {rm['missing_stage_or_hours']} missing stage/hrs")
-    print(f"  XAI Grounding       : {xai['adversarial_rejected']}/{xai['adversarial_total']} adversarial rejected | valid accepted={xai['valid_accepted']}")
+    print(f"  Roadmaps & DAG      : DAG={rm['is_dag']} | {rm['total_violations']} violations | closure={rm['prerequisite_closure_violations']} | non-catalog URLs={rm['non_catalog_urls']} | missing stage/hrs={rm['missing_stage_or_hours']}")
+    print(f"  XAI Struct Guard    : {xai['adversarial_rejected']}/{xai['adversarial_total']} rejected | valid accepted={xai['valid_accepted']}")
     print("\n  Gate Status:")
     for k, ok in gates.items():
         print(f"    [{'PASS' if ok else 'FAIL'}] {k}")
