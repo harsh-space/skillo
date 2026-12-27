@@ -18,11 +18,14 @@ def test_health_reports_dependencies():
     res = client.get("/health")
     assert res.status_code == 200
     body = res.json()
-    assert body["status"] == "healthy"
     assert body["version"] == "3.0.0"
     assert body["taxonomy_loaded"] is True
     assert body["taxonomy_counts"]["roles"] >= 6
     assert "embedding_backend" in body
+    assert isinstance(body["dense_embeddings_active"], bool)
+    assert body["fallback_active"] is (not body["dense_embeddings_active"])
+    expected_status = "healthy" if body["dense_embeddings_active"] else "degraded"
+    assert body["status"] == expected_status
 
 
 def test_auth_and_profile_routes_removed():
@@ -129,3 +132,81 @@ def test_xai_adversarial_grounding_rejection():
         "referenced_downstream": ["REST APIs"],
     })
     assert _validate_and_parse_xai_output(good, ["Python (basic)"], ["REST APIs"]) is not None
+
+
+def test_fallback_goal_parser_never_defaults_to_backend(monkeypatch):
+    from app.services import goal_parser
+    from app.services.db import db
+
+    monkeypatch.setattr(goal_parser, "_dense_semantic_parse", lambda *a, **kw: None)
+    roles = db.list_documents("roles")
+    skills = db.list_documents("skills")
+
+    oos = goal_parser._semantic_embed_parse("I want to become a pediatric surgeon", roles, skills)
+    assert oos.status == "out_of_scope"
+    assert oos.target_role_id is None
+    assert oos.target_role is None
+
+    gibberish = goal_parser._semantic_embed_parse("asdfghjkl", roles, skills)
+    assert gibberish.status == "out_of_scope"
+    assert gibberish.target_role_id is None
+
+
+def test_llm_goal_output_supports_ambiguous_and_out_of_scope():
+    from app.services.goal_parser import _validate_llm_goal_output
+    from app.services.db import db
+
+    roles = db.list_documents("roles")
+    skills = db.list_documents("skills")
+
+    oos = _validate_llm_goal_output(
+        json.dumps({"status": "out_of_scope", "target_role": None, "candidate_roles": [], "intent_summary": "Not a software role."}),
+        roles, skills, "TestLLM",
+    )
+    assert oos is not None and oos.status == "out_of_scope" and oos.target_role_id is None
+
+    amb = _validate_llm_goal_output(
+        json.dumps({
+            "status": "ambiguous",
+            "target_role": None,
+            "candidate_roles": ["Backend Developer", "DevOps Engineer"],
+            "intent_summary": "Spans backend and DevOps.",
+        }),
+        roles, skills, "TestLLM",
+    )
+    assert amb is not None and amb.status == "ambiguous" and amb.is_ambiguous is True
+    assert len(amb.candidate_roles) == 2
+
+    # Unknown role must be rejected
+    bad = _validate_llm_goal_output(
+        json.dumps({"status": "matched", "target_role": "Astronaut", "candidate_roles": [], "intent_summary": "Invalid role."}),
+        roles, skills, "TestLLM",
+    )
+    assert bad is None
+
+
+def test_feedback_rejects_duplicate_step_ids_and_mismatched_resource():
+    rec = client.post(
+        "/api/v1/recommend",
+        json={"target_role_id": "role_backend_developer", "current_skills": ["HTML", "CSS", "Python (basic)"]},
+    ).json()
+    steps = rec["roadmap"]
+    assert len(steps) >= 2
+
+    # Duplicate step_id
+    dup = dict(steps[0])
+    res_dup = client.post(
+        "/api/v1/feedback",
+        json={"steps": [steps[0], dup], "step_id": steps[0]["step_id"], "event": "completed"},
+    )
+    assert res_dup.status_code == 422
+
+    # Valid URL from step 1 combined with resource_id from step 0
+    mismatched = json.loads(json.dumps(steps[0]))
+    mismatched["resource"]["url"] = steps[1]["resource"]["url"]
+    mismatched["resource"]["resource_status"] = "verified"
+    res_mis = client.post(
+        "/api/v1/feedback",
+        json={"steps": [mismatched], "step_id": mismatched["step_id"], "event": "completed"},
+    )
+    assert res_mis.status_code == 422

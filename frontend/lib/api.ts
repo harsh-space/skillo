@@ -6,6 +6,9 @@ export type ApiErrorCode =
   | 'NETWORK_UNAVAILABLE'
   | 'BACKEND_TIMEOUT'
   | 'NOT_FOUND'
+  | 'CONFLICT'
+  | 'GOAL_AMBIGUOUS'
+  | 'GOAL_OUT_OF_SCOPE'
   | 'VALIDATION_ERROR'
   | 'SERVER_ERROR'
   | 'UNKNOWN_ERROR';
@@ -29,8 +32,16 @@ interface RequestOptions extends RequestInit {
 }
 
 async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-  const { timeoutMs = 25000, ...fetchOptions } = options;
+  const { timeoutMs = 25000, signal: callerSignal, ...fetchOptions } = options;
   const controller = new AbortController();
+  const onCallerAbort = () => controller.abort();
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      controller.abort();
+    } else {
+      callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+    }
+  }
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
@@ -43,9 +54,8 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
         'Content-Type': 'application/json',
         ...(fetchOptions.headers || {}),
       },
-      signal: fetchOptions.signal || controller.signal,
+      signal: controller.signal,
     });
-    clearTimeout(timeoutId);
 
     if (!res.ok) {
       let errPayload: any = null;
@@ -54,12 +64,35 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
       } catch {
         errPayload = null;
       }
-      const detailMsg = errPayload?.detail || (typeof errPayload === 'string' ? errPayload : null);
+
+      const rawDetail = errPayload?.detail;
+      const detailObj = rawDetail && typeof rawDetail === 'object' ? rawDetail : null;
+      const detailCode: string | undefined = detailObj?.code;
+      const detailMsg: string | null =
+        detailObj?.message ||
+        (typeof rawDetail === 'string' ? rawDetail : null) ||
+        (typeof errPayload === 'string' ? errPayload : null);
+
       if (res.status === 404) {
         throw new ApiError(detailMsg || 'Service endpoint not found (404).', 404, 'NOT_FOUND', errPayload);
       }
+      if (res.status === 409) {
+        const code: ApiErrorCode = detailCode === 'GOAL_AMBIGUOUS' ? 'GOAL_AMBIGUOUS' : 'CONFLICT';
+        throw new ApiError(
+          detailMsg || 'Goal matches multiple roles. Please choose one explicitly.',
+          409,
+          code,
+          detailObj || errPayload
+        );
+      }
       if (res.status === 422) {
-        throw new ApiError(detailMsg || 'Invalid request parameters.', 422, 'VALIDATION_ERROR', errPayload);
+        const code: ApiErrorCode = detailCode === 'GOAL_OUT_OF_SCOPE' ? 'GOAL_OUT_OF_SCOPE' : 'VALIDATION_ERROR';
+        throw new ApiError(
+          detailMsg || 'Invalid request parameters.',
+          422,
+          code,
+          detailObj || errPayload
+        );
       }
       if (res.status >= 500) {
         throw new ApiError(detailMsg || 'Backend server encountered an error.', res.status, 'SERVER_ERROR', errPayload);
@@ -73,7 +106,6 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
     }
     return (await res.text()) as unknown as T;
   } catch (err: any) {
-    clearTimeout(timeoutId);
     if (err instanceof ApiError) throw err;
     if (err.name === 'AbortError') {
       throw new ApiError(
@@ -87,6 +119,11 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
       0,
       'NETWORK_UNAVAILABLE'
     );
+  } finally {
+    clearTimeout(timeoutId);
+    if (callerSignal) {
+      callerSignal.removeEventListener('abort', onCallerAbort);
+    }
   }
 }
 

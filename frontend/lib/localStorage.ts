@@ -9,11 +9,11 @@
  *     roadmaps: SavedRoadmapEntry[]   // max 30 most recent entries
  *   }
  *
- * Limitations (deliberate stateless trade-off):
- *   - Progress is scoped to one browser & device (no account sync).
- *   - Clearing site data removes saved roadmaps.
- *   - Malformed/corrupted or unsupported-version payloads recover safely to an
- *     empty state without throwing.
+ * Safety & recovery:
+ *   - Validates every stored entry, step, and resource object before returning.
+ *   - If a stored payload has a newer schema version than `SCHEMA_VERSION`,
+ *     storage enters read-only mode so mutation calls NEVER overwrite newer data.
+ *   - Malformed JSON or invalid fields recover safely to an empty state.
  */
 
 import type { RoadmapData, RoadmapStep } from './api';
@@ -35,10 +35,37 @@ interface StoredState {
   version: number;
   activeId: string | null;
   roadmaps: SavedRoadmapEntry[];
+  readOnlyFutureVersion?: boolean;
 }
 
-function emptyState(): StoredState {
-  return { version: SCHEMA_VERSION, activeId: null, roadmaps: [] };
+const VALID_STEP_STATUSES = new Set(['not_started', 'in_progress', 'completed', 'skippable']);
+
+function emptyState(readOnlyFutureVersion = false): StoredState {
+  return {
+    version: SCHEMA_VERSION,
+    activeId: null,
+    roadmaps: [],
+    readOnlyFutureVersion,
+  };
+}
+
+function isValidStep(value: unknown): value is RoadmapStep {
+  if (!value || typeof value !== 'object') return false;
+  const s = value as Partial<RoadmapStep>;
+  if (
+    typeof s.step_id !== 'string' ||
+    typeof s.step !== 'number' ||
+    typeof s.skill_id !== 'string' ||
+    typeof s.skill_name !== 'string' ||
+    typeof s.status !== 'string' ||
+    !VALID_STEP_STATUSES.has(s.status) ||
+    !s.resource ||
+    typeof s.resource !== 'object'
+  ) {
+    return false;
+  }
+  const r = s.resource as Partial<RoadmapStep['resource']>;
+  return typeof r.resource_id === 'string' && typeof r.title === 'string';
 }
 
 function isValidEntry(value: unknown): value is SavedRoadmapEntry {
@@ -52,24 +79,26 @@ function isValidEntry(value: unknown): value is SavedRoadmapEntry {
     !!e.data &&
     typeof e.data === 'object' &&
     typeof e.data.target_role_id === 'string' &&
+    typeof e.data.target_role === 'string' &&
     Array.isArray(e.data.roadmap) &&
+    e.data.roadmap.every(isValidStep) &&
     typeof e.updated_at === 'string'
   );
 }
 
-/** Migrate legacy/unversioned stored payloads into the current schema version. */
+/** Migrate legacy/unversioned payloads without overwriting newer schema versions. */
 function migrateState(raw: unknown): StoredState {
   if (!raw || typeof raw !== 'object') return emptyState();
   const obj = raw as Partial<StoredState>;
 
-  // Future schema migrations can branch explicitly on `obj.version` here.
   if (obj.version !== undefined && typeof obj.version !== 'number') {
     return emptyState();
   }
   if (typeof obj.version === 'number' && obj.version > SCHEMA_VERSION) {
-    // Unknown future schema: refuse to overwrite destructively by returning empty view.
-    console.warn(`[LocalStorage] Unsupported future schema version ${obj.version}.`);
-    return emptyState();
+    console.warn(
+      `[LocalStorage] Stored schema v${obj.version} is newer than supported v${SCHEMA_VERSION}. Entering read-only mode to avoid data loss.`
+    );
+    return emptyState(true);
   }
 
   const validRoadmaps = Array.isArray(obj.roadmaps)
@@ -83,6 +112,7 @@ function migrateState(raw: unknown): StoredState {
     version: SCHEMA_VERSION,
     activeId: activeExists ? (obj.activeId as string) : validRoadmaps[0]?.id || null,
     roadmaps: validRoadmaps,
+    readOnlyFutureVersion: false,
   };
 }
 
@@ -98,12 +128,23 @@ function readState(): StoredState {
   }
 }
 
-function writeState(state: StoredState): void {
-  if (typeof window === 'undefined') return;
+function writeState(state: StoredState): boolean {
+  if (typeof window === 'undefined') return false;
+  if (state.readOnlyFutureVersion) {
+    console.warn('[LocalStorage] Refusing to overwrite newer unsupported schema version.');
+    return false;
+  }
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const payload = {
+      version: SCHEMA_VERSION,
+      activeId: state.activeId,
+      roadmaps: state.roadmaps,
+    };
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    return true;
   } catch (err) {
     console.warn('[LocalStorage] Could not save roadmaps (quota or disabled):', err);
+    return false;
   }
 }
 
@@ -142,6 +183,10 @@ export function saveRoadmap(
     updated_at: now,
   };
 
+  if (state.readOnlyFutureVersion) {
+    return entry;
+  }
+
   const nextList = [entry, ...state.roadmaps].slice(0, MAX_SAVED_ROADMAPS);
   writeState({ version: SCHEMA_VERSION, activeId: id, roadmaps: nextList });
   return entry;
@@ -153,6 +198,7 @@ export function updateSavedRoadmapSteps(
   newlyMasteredSkill?: string | null
 ): SavedRoadmapEntry | null {
   const state = readState();
+  if (state.readOnlyFutureVersion) return null;
   const idx = state.roadmaps.findIndex((r) => r.id === id);
   if (idx === -1) return null;
 
@@ -183,6 +229,7 @@ export function updateSavedRoadmapSteps(
 
 export function setActiveRoadmap(id: string): SavedRoadmapEntry | null {
   const state = readState();
+  if (state.readOnlyFutureVersion) return null;
   const found = state.roadmaps.find((r) => r.id === id) || null;
   if (found) {
     state.activeId = found.id;
@@ -193,6 +240,7 @@ export function setActiveRoadmap(id: string): SavedRoadmapEntry | null {
 
 export function deleteSavedRoadmap(id: string): SavedRoadmapEntry[] {
   const state = readState();
+  if (state.readOnlyFutureVersion) return [];
   const remaining = state.roadmaps.filter((r) => r.id !== id);
   const nextActive =
     state.activeId === id

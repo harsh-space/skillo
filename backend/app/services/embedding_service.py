@@ -1,13 +1,19 @@
 """
-Skillo AI v2 — Compact Dense Embedding Service (ADR-0001)
+Skillo AI v3 — Compact Dense Embedding Service (ADR-0001)
 =========================================================
 
 Provides cached local `all-MiniLM-L6-v2` embeddings with a low-memory priority order:
-  1. Primary: `fastembed` (ONNX Runtime, zero PyTorch — fits 512 MB free tiers like Render)
+  1. Primary: `fastembed` (ONNX Runtime, zero PyTorch — matches Dockerfile / 512 MB hosts)
   2. Secondary: `sentence-transformers` (PyTorch fallback when installed locally)
-  3. Final fallback: returns None so callers seamlessly fall back to TF-IDF
+  3. Final fallback: returns None so callers fall back to TF-IDF (`fallback_tfidf`)
+
+Notes:
+  - Model initialization is cached once per process; call `reset_model_state()` to
+    retry after a transient failure, or restart the process.
+  - Vector cache keys use deterministic SHA-256 digests.
 """
 
+import hashlib
 import logging
 import os
 import threading
@@ -164,15 +170,34 @@ def encode_text(text: str) -> Optional[np.ndarray]:
     return vecs[0]
 
 
+def reset_model_state() -> None:
+    """Reset initialization state so the next call retries loading the dense model."""
+    global _model, _model_kind, _load_attempted, _backend_name, _load_duration_ms, _fallback_reason
+    with _lock:
+        _model = None
+        _model_kind = None
+        _load_attempted = False
+        _backend_name = "unavailable"
+        _load_duration_ms = None
+        _fallback_reason = None
+        _vector_cache.clear()
+
+
 def get_cached_embeddings(
     namespace: str,
     keys: List[str],
     texts: List[str],
 ) -> Optional[np.ndarray]:
-    """Return cached embeddings matching exact (keys, texts) signature."""
+    """Return cached embeddings matching exact (keys, texts) SHA-256 signature."""
     if not keys or len(keys) != len(texts):
         return None
-    signature = str(hash(tuple(zip(keys, texts))))
+    digest = hashlib.sha256()
+    for k, t in zip(keys, texts):
+        digest.update(k.encode("utf-8"))
+        digest.update(b"\x00")
+        digest.update(t.encode("utf-8"))
+        digest.update(b"\x00")
+    signature = digest.hexdigest()
     cached = _vector_cache.get(namespace)
     if cached and cached[0] == signature:
         return cached[2]

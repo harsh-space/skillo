@@ -45,21 +45,57 @@ from app.models.schemas import (
 
 
 def _validate_steps_against_taxonomy(steps: List[RoadmapStep]) -> None:
-    """Reject malformed client-supplied roadmap steps with unknown skills or non-catalog URLs."""
+    """
+    Reject malformed client-supplied roadmap steps:
+      - Duplicate `step_id` entries
+      - Unknown `skill_id` values
+      - Verified resources whose (resource_id, skill_id, url) tuple does not
+        match a real entry in the curated catalog
+      - Unavailable resources that carry a non-null URL
+    """
     valid_skill_ids = {s["skill_id"] for s in db.list_documents("skills")}
-    valid_urls = {r["url"] for r in db.list_documents("resources") if r.get("url")}
+    resources_by_id = {r["resource_id"]: r for r in db.list_documents("resources")}
+    seen_step_ids = set()
 
     for s in steps:
+        if s.step_id in seen_step_ids:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Duplicate step_id '{s.step_id}' in submitted roadmap steps.",
+            )
+        seen_step_ids.add(s.step_id)
+
         if s.skill_id not in valid_skill_ids:
             raise HTTPException(
                 status_code=422,
                 detail=f"Unknown skill_id '{s.skill_id}' in submitted roadmap steps.",
             )
-        if s.resource.resource_status == "verified" and s.resource.url is not None:
-            if s.resource.url not in valid_urls:
+
+        if s.resource.resource_status == "unavailable":
+            if s.resource.url is not None:
                 raise HTTPException(
                     status_code=422,
-                    detail=f"Resource URL for '{s.skill_id}' is not in the verified catalog.",
+                    detail=f"Unavailable resource for '{s.skill_id}' must not carry a URL.",
+                )
+        elif s.resource.resource_status == "verified":
+            catalog_entry = resources_by_id.get(s.resource.resource_id)
+            if not catalog_entry:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Unknown resource_id '{s.resource.resource_id}' for '{s.skill_id}'.",
+                )
+            if catalog_entry.get("skill_id") != s.skill_id:
+                raise HTTPException(
+                    status_code=422,
+                    detail=(
+                        f"Resource '{s.resource.resource_id}' belongs to "
+                        f"'{catalog_entry.get('skill_id')}', not '{s.skill_id}'."
+                    ),
+                )
+            if catalog_entry.get("url") != s.resource.url:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Resource URL mismatch for '{s.resource.resource_id}'.",
                 )
 
 

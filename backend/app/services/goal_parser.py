@@ -2,7 +2,8 @@ import json
 import os
 import re
 import logging
-from typing import Dict, Any, List
+import asyncio
+from typing import Dict, Any, List, Literal, Optional
 import numpy as np
 import httpx
 from pydantic import BaseModel, Field, ValidationError
@@ -14,22 +15,32 @@ from app.services.embedding_service import encode_text, get_cached_embeddings, g
 
 logger = logging.getLogger(__name__)
 
-# Empirically calibrated on the 40-case `goal_classification_benchmark.json`
-# (30 supported, 4 ambiguous, 6 out-of-scope) using `all-MiniLM-L6-v2`:
+# Empirically calibrated thresholds for v3 goal classification:
+#
+# Dense path (all-MiniLM-L6-v2, calibrated on the 40-case benchmark):
 #   - At 0.35: rejected 9 valid short/paraphrased queries (70.0% accuracy).
 #   - At 0.21: 29/30 supported queries pass (>= 0.216) while 4/6 out-of-scope
 #     queries ('?', 'asdfghjkl', cybersecurity, pediatric surgeon) are rejected
 #     (<= 0.201). Remaining 2 OOS queries (data engineer, mobile dev) share core
 #     tech vocabulary with cloud/frontend roles.
 #   - Margin 0.06 flags 3/4 ambiguous multi-role queries for user disambiguation.
+#
+# Fallback path (TF-IDF + alias boosts / token overlap):
+#   - Enforces the SAME status contract (`matched` | `ambiguous` | `out_of_scope`).
+#   - Never silently defaults to Backend Developer when no meaningful match exists.
 # Re-calibrate whenever the role taxonomy or embedding model changes.
 DENSE_CONFIDENCE_THRESHOLD = 0.21
 DENSE_AMBIGUITY_MARGIN = 0.06
+TFIDF_CONFIDENCE_THRESHOLD = 0.45
+TFIDF_AMBIGUITY_MARGIN = 0.08
+TOKEN_AMBIGUITY_MARGIN = 1
 
 
 class LLMGoalOutput(BaseModel):
     """Structured schema enforced on LLM goal classification responses."""
-    target_role: str = Field(..., min_length=1)
+    status: Literal["matched", "ambiguous", "out_of_scope"] = "matched"
+    target_role: Optional[str] = None
+    candidate_roles: List[str] = Field(default_factory=list)
     intent_summary: str = Field(..., min_length=1)
 
 
@@ -50,10 +61,60 @@ def _validate_llm_goal_output(
         logger.warning("[GoalParser] %s output failed schema validation: %s", provider_label, exc)
         return None
 
-    matched_role = next(
-        (r for r in roles if r["name"].lower() == validated.target_role.strip().lower()),
-        None,
-    )
+    role_by_name = {r["name"].lower(): r for r in roles}
+    skill_map = {s["skill_id"]: s["name"] for s in skills}
+
+    if validated.status == "out_of_scope":
+        return GoalParseResponse(
+            target_role=None,
+            target_role_id=None,
+            target_skills=[],
+            parsed_intent=f"{provider_label}: {validated.intent_summary.strip()}",
+            confidence=0.0,
+            is_ambiguous=False,
+            status="out_of_scope",
+            candidate_roles=[],
+            model_used=provider_label,
+        )
+
+    if validated.status == "ambiguous":
+        valid_candidates: List[CandidateRole] = []
+        seen_ids = set()
+        for name in validated.candidate_roles:
+            role_obj = role_by_name.get(name.strip().lower())
+            if role_obj and role_obj["role_id"] not in seen_ids:
+                seen_ids.add(role_obj["role_id"])
+                valid_candidates.append(
+                    CandidateRole(
+                        role_id=role_obj["role_id"],
+                        name=role_obj["name"],
+                        score=0.5,
+                    )
+                )
+        if len(valid_candidates) < 2:
+            logger.warning(
+                "[GoalParser] %s returned ambiguous status with fewer than 2 valid taxonomy roles.",
+                provider_label,
+            )
+            return None
+        primary = role_by_name[valid_candidates[0].name.lower()]
+        return GoalParseResponse(
+            target_role=primary["name"],
+            target_role_id=primary["role_id"],
+            target_skills=[skill_map.get(s_id, s_id) for s_id in primary.get("required_skills", [])],
+            parsed_intent=f"{provider_label}: {validated.intent_summary.strip()}",
+            confidence=0.5,
+            is_ambiguous=True,
+            status="ambiguous",
+            candidate_roles=valid_candidates[:3],
+            model_used=provider_label,
+        )
+
+    if not validated.target_role:
+        logger.warning("[GoalParser] %s returned matched status without target_role.", provider_label)
+        return None
+
+    matched_role = role_by_name.get(validated.target_role.strip().lower())
     if not matched_role:
         logger.warning(
             "[GoalParser] %s returned unknown role '%s' not in taxonomy.",
@@ -62,13 +123,17 @@ def _validate_llm_goal_output(
         )
         return None
 
-    skill_map = {s["skill_id"]: s["name"] for s in skills}
     target_skills = [skill_map.get(s_id, s_id) for s_id in matched_role.get("required_skills", [])]
     return GoalParseResponse(
         target_role=matched_role["name"],
         target_role_id=matched_role["role_id"],
         target_skills=target_skills,
         parsed_intent=f"{provider_label}: {validated.intent_summary.strip()}",
+        status="matched",
+        is_ambiguous=False,
+        candidate_roles=[
+            CandidateRole(role_id=matched_role["role_id"], name=matched_role["name"], score=1.0)
+        ],
         model_used=provider_label,
     )
 
@@ -115,8 +180,9 @@ def _dense_semantic_parse(
     skills: List[Dict[str, Any]],
 ) -> GoalParseResponse | None:
     """
-    v2 primary intent classifier (ADR-0001): compact local Sentence Transformer
-    (`all-MiniLM-L6-v2`) cosine similarity against cached role embeddings.
+    v3 primary intent classifier (ADR-0001): compact local Sentence Transformer
+    (`all-MiniLM-L6-v2` via `fastembed` or `sentence-transformers`) cosine
+    similarity against cached role embeddings.
     Returns None if dense embeddings are unavailable so caller falls back to TF-IDF.
     """
     if not roles or not goal_text.strip():
@@ -206,9 +272,12 @@ def _dense_semantic_parse(
 
 def _semantic_embed_parse(goal_text: str, roles: List[Dict[str, Any]], skills: List[Dict[str, Any]]) -> GoalParseResponse:
     """
-    Semantic intent extraction (v2):
-      1. Primary: compact local Sentence Transformer (`all-MiniLM-L6-v2`)
-      2. Fallback: character n-gram TF-IDF vectorization + alias boosts
+    v3 dense-first, fallback-aware semantic intent extraction:
+      1. Primary: compact local `all-MiniLM-L6-v2` embeddings with calibrated thresholds.
+      2. Fallback: character n-gram TF-IDF vectorization + alias boosts, preserving
+         the exact same `matched` / `ambiguous` / `out_of_scope` contract.
+      3. Final fallback: token overlap with explicit `out_of_scope` rejection
+         (never silently defaults to a random role).
     """
     dense_result = _dense_semantic_parse(goal_text, roles, skills)
     if dense_result is not None:
@@ -216,15 +285,14 @@ def _semantic_embed_parse(goal_text: str, roles: List[Dict[str, Any]], skills: L
 
     model = get_embedding_model()
     skill_map = {s["skill_id"]: s["name"] for s in skills}
-    
-    # Keyword and abbreviation alias mapping
+
     alias_map = {
         "role_ml_engineer": ["ml", "machine learning", "deep learning", "predictive model", "data science", "pytorch", "tensorflow"],
         "role_ai_engineer": ["ai", "artificial intelligence", "genai", "generative ai", "llm", "rag", "agents", "langchain", "prompt engineering"],
         "role_frontend_developer": ["frontend", "front-end", "front end", "ui", "ux", "ui/ux", "user interface", "user interfaces", "responsive", "react", "nextjs", "next.js", "css", "html", "javascript", "client-side"],
         "role_backend_developer": ["backend", "back-end", "back end", "server", "fastapi", "django", "flask", "database", "sql", "orm", "rest api", "microservices"],
         "role_devops_engineer": ["devops", "sre", "cloud", "infrastructure", "kubernetes", "k8s", "docker", "ci/cd", "pipeline", "aws", "terraform"],
-        "role_fullstack_developer": ["fullstack", "full stack", "full-stack", "mern", "end to end", "end-to-end"]
+        "role_fullstack_developer": ["fullstack", "full stack", "full-stack", "mern", "end to end", "end-to-end"],
     }
 
     goal_lower = goal_text.lower()
@@ -232,14 +300,13 @@ def _semantic_embed_parse(goal_text: str, roles: List[Dict[str, Any]], skills: L
 
     if model != "fallback":
         try:
+            focused_query = _extract_goal_clause(goal_text)
             if hasattr(model, "transform"):
-                goal_vector = model.transform([goal_text])
+                goal_vector = model.transform([focused_query])
             else:
-                goal_vector = model.encode(goal_text)
-            
-            best_role = None
-            best_sim = -1.0
-            
+                goal_vector = model.encode(focused_query)
+
+            scored_roles: List[tuple[float, Dict[str, Any]]] = []
             for r in roles:
                 r_id = r.get("role_id", "")
                 role_skills = [skill_map.get(s_id, s_id) for s_id in r.get("required_skills", [])]
@@ -252,16 +319,13 @@ def _semantic_embed_parse(goal_text: str, roles: List[Dict[str, Any]], skills: L
                 else:
                     role_vector = model.encode(role_semantic_text)
                 sim = _compute_cosine_similarity(goal_vector, role_vector)
-                
+
                 matched_role_specific = False
-                # Check exact title or keyword alias matches
                 if r["name"].lower() in goal_lower:
                     sim += 0.40
                     matched_role_specific = True
-                
-                # Alias matching boost
-                aliases = alias_map.get(r_id, [])
-                for alias in aliases:
+
+                for alias in alias_map.get(r_id, []):
                     if " " in alias or "-" in alias or "/" in alias:
                         if alias in goal_lower:
                             sim += 0.35
@@ -270,41 +334,82 @@ def _semantic_embed_parse(goal_text: str, roles: List[Dict[str, Any]], skills: L
                         if alias in goal_words:
                             sim += 0.35
                             matched_role_specific = True
-                
-                # Clamp similarity score to at most 1.0
-                sim = min(sim, 1.0)
 
-                # Discard low-confidence subword background noise if no specific keywords matched
-                if not matched_role_specific and sim < 0.45:
+                sim = max(0.0, min(sim, 1.0))
+                if not matched_role_specific and sim < TFIDF_CONFIDENCE_THRESHOLD:
                     sim = 0.0
-                
-                if sim > best_sim:
-                    best_sim = sim
-                    best_role = r
-                    
-            if best_role and best_sim > 0.0:
-                target_skill_names = [skill_map.get(s_id, s_id) for s_id in best_role.get("required_skills", [])]
-                return GoalParseResponse(
-                    target_role=best_role["name"],
-                    target_role_id=best_role["role_id"],
-                    target_skills=target_skill_names,
-                    parsed_intent=f"Extracted career objective: {best_role['name']} (TF-IDF Cosine Similarity: {best_sim:.2f})"
+                scored_roles.append((sim, r))
+
+            scored_roles.sort(key=lambda item: item[0], reverse=True)
+            best_sim, best_role = scored_roles[0]
+            second_sim = scored_roles[1][0] if len(scored_roles) > 1 else 0.0
+            candidates = [
+                CandidateRole(
+                    role_id=r["role_id"],
+                    name=r["name"],
+                    score=round(float(sc), 4),
                 )
-        except Exception as e:
-            print(f"[GoalParser Warning] Semantic embedding parse failed: {e}. Using token fallback.")
+                for sc, r in scored_roles[:3]
+                if sc > 0.0
+            ]
 
-    # Token fallback if model is unavailable or best_sim <= 0.0
-    best_role = None
-    best_score = -1
+            if best_sim <= 0.0:
+                return GoalParseResponse(
+                    target_role=None,
+                    target_role_id=None,
+                    target_skills=[],
+                    parsed_intent=(
+                        "Goal did not match any supported career role in TF-IDF fallback mode."
+                    ),
+                    confidence=0.0,
+                    is_ambiguous=False,
+                    status="out_of_scope",
+                    candidate_roles=[],
+                    model_used="fallback_tfidf",
+                )
 
+            is_ambiguous = (
+                len(scored_roles) > 1
+                and second_sim > 0.0
+                and (best_sim - second_sim) <= TFIDF_AMBIGUITY_MARGIN
+            )
+            target_skill_names = [skill_map.get(s_id, s_id) for s_id in best_role.get("required_skills", [])]
+            if is_ambiguous:
+                runner_up = scored_roles[1][1]["name"]
+                intent = (
+                    f"Ambiguous career goal in TF-IDF fallback mode — close match between "
+                    f"{best_role['name']} ({best_sim:.2f}) and {runner_up} ({second_sim:.2f})."
+                )
+                status = "ambiguous"
+            else:
+                intent = (
+                    f"Extracted career objective: {best_role['name']} "
+                    f"(TF-IDF Cosine Similarity: {best_sim:.2f})"
+                )
+                status = "matched"
+
+            return GoalParseResponse(
+                target_role=best_role["name"],
+                target_role_id=best_role["role_id"],
+                target_skills=target_skill_names,
+                parsed_intent=intent,
+                confidence=round(float(best_sim), 4),
+                is_ambiguous=is_ambiguous,
+                status=status,
+                candidate_roles=candidates,
+                model_used="fallback_tfidf",
+            )
+        except Exception as exc:
+            logger.warning("[GoalParser] TF-IDF fallback failed: %s. Using token fallback.", exc)
+
+    # Token overlap fallback with explicit out_of_scope / ambiguity handling
+    scored_tokens: List[tuple[int, Dict[str, Any]]] = []
     for r in roles:
         r_id = r.get("role_id", "")
         role_skills = [skill_map.get(s_id, s_id).lower() for s_id in r.get("required_skills", [])]
         score = sum(1 for sk in role_skills if sk in goal_lower)
         if r["name"].lower() in goal_lower:
             score += 5
-        
-        # Check alias
         for alias in alias_map.get(r_id, []):
             if " " in alias or "-" in alias or "/" in alias:
                 if alias in goal_lower:
@@ -312,108 +417,137 @@ def _semantic_embed_parse(goal_text: str, roles: List[Dict[str, Any]], skills: L
             else:
                 if alias in goal_words:
                     score += 4
+        scored_tokens.append((score, r))
 
-        if score > best_score:
-            best_score = score
-            best_role = r
+    scored_tokens.sort(key=lambda item: item[0], reverse=True)
+    best_score, best_role = scored_tokens[0]
+    second_score = scored_tokens[1][0] if len(scored_tokens) > 1 else 0
 
-    if not best_role or best_score <= 0:
-        best_role = next((r for r in roles if "backend" in r["name"].lower()), roles[0])
-        target_skill_names = [skill_map.get(s_id, s_id) for s_id in best_role.get("required_skills", [])]
+    if best_score <= 0:
         return GoalParseResponse(
-            target_role=best_role["name"],
-            target_role_id=best_role["role_id"],
-            target_skills=target_skill_names,
-            parsed_intent=f"Extracted career objective: {best_role['name']} (low confidence — goal did not match any known role)"
+            target_role=None,
+            target_role_id=None,
+            target_skills=[],
+            parsed_intent=(
+                "Goal did not match any supported career role (low confidence token fallback)."
+            ),
+            confidence=0.0,
+            is_ambiguous=False,
+            status="out_of_scope",
+            candidate_roles=[],
+            model_used="fallback_token",
         )
 
+    is_ambiguous = (
+        len(scored_tokens) > 1
+        and second_score > 0
+        and (best_score - second_score) <= TOKEN_AMBIGUITY_MARGIN
+    )
+    norm_conf = round(min(1.0, best_score / 10.0), 4)
+    candidates = [
+        CandidateRole(
+            role_id=r["role_id"],
+            name=r["name"],
+            score=round(min(1.0, sc / 10.0), 4),
+        )
+        for sc, r in scored_tokens[:3]
+        if sc > 0
+    ]
     target_skill_names = [skill_map.get(s_id, s_id) for s_id in best_role.get("required_skills", [])]
+
     return GoalParseResponse(
         target_role=best_role["name"],
         target_role_id=best_role["role_id"],
         target_skills=target_skill_names,
-        parsed_intent=f"Extracted career objective: {best_role['name']} (Token Overlap)"
+        parsed_intent=(
+            f"Ambiguous career goal in token fallback mode: {best_role['name']} vs "
+            f"{scored_tokens[1][1]['name']}."
+            if is_ambiguous
+            else f"Extracted career objective: {best_role['name']} (Token Overlap)"
+        ),
+        confidence=norm_conf,
+        is_ambiguous=is_ambiguous,
+        status="ambiguous" if is_ambiguous else "matched",
+        candidate_roles=candidates,
+        model_used="fallback_token",
     )
-
-
-import asyncio
 
 
 async def _try_gemini(goal_text: str, roles, skills) -> GoalParseResponse | None:
     """Calls Gemini via the official google-genai SDK with gemini-flash-latest."""
     gemini_key = os.getenv("GEMINI_API_KEY")
-    if not gemini_key:
+    if not gemini_key or gemini_key == "your_gemini_api_key_here":
         return None
     try:
         from google import genai
-        
+
         available_roles = [r["name"] for r in roles]
         prompt = (
             f"You are a career learning path advisor.\n"
             f"Given the user's career goal: \"{goal_text}\"\n"
-            f"Choose the single most relevant target role strictly from this list: {available_roles}.\n\n"
-            f"Respond with ONLY a valid JSON object in this exact schema (no markdown, no extra text):\n"
-            f'{{"target_role": "<One role from the list>", "intent_summary": "<Brief 1-sentence summary of learner objective>"}}'
+            f"Supported roles: {available_roles}.\n\n"
+            f"Respond with ONLY a valid JSON object (no markdown, no extra text):\n"
+            f'- If one role clearly matches: {{"status": "matched", "target_role": "<exact role>", "candidate_roles": [], "intent_summary": "<1 sentence>"}}\n'
+            f'- If 2+ roles match closely: {{"status": "ambiguous", "target_role": null, "candidate_roles": ["<role1>", "<role2>"], "intent_summary": "<1 sentence>"}}\n'
+            f'- If unsupported or nonsensical: {{"status": "out_of_scope", "target_role": null, "candidate_roles": [], "intent_summary": "<1 sentence>"}}'
         )
 
         client = genai.Client(api_key=gemini_key)
-        
-        # Run with a 3.0 second timeout to prevent blocking when Gemini is 503/overloaded
         loop = asyncio.get_event_loop()
         response = await asyncio.wait_for(
-            loop.run_in_executor(None, lambda: client.models.generate_content(
-                model='gemini-flash-latest',
-                contents=prompt
-            )),
-            timeout=3.0
+            loop.run_in_executor(
+                None,
+                lambda: client.models.generate_content(
+                    model="gemini-flash-latest",
+                    contents=prompt,
+                ),
+            ),
+            timeout=3.0,
         )
-        
-        raw = response.text or ""
-        return _validate_llm_goal_output(raw, roles, skills, "Gemini Flash")
-    except Exception as e:
-        print(f"[GoalParser] Gemini SDK call bypassed or failed: {e}")
+        return _validate_llm_goal_output(response.text or "", roles, skills, "Gemini Flash")
+    except Exception as exc:
+        logger.warning("[GoalParser] Gemini SDK call bypassed or failed: %s", exc)
     return None
 
 
 async def _try_openai(goal_text: str, roles, skills) -> GoalParseResponse | None:
     """Calls OpenAI GPT-3.5-turbo for structured JSON role classification."""
     openai_key = os.getenv("OPENAI_API_KEY")
-    if not openai_key:
+    if not openai_key or openai_key == "your_openai_api_key_here":
         return None
     try:
         available_roles = [r["name"] for r in roles]
         prompt = (
-            f'You are a career learning path advisor.\n'
-            f'Given the user\'s career goal: "{goal_text}"\n'
-            f'Choose the single most relevant target role strictly from this list: {available_roles}.\n\n'
-            f'Respond with ONLY a valid JSON object:\n'
-            f'{{"target_role": "<One role from the list>", "intent_summary": "<Brief 1-sentence summary>"}}'
+            f"You are a career learning path advisor.\n"
+            f"Given the user's career goal: \"{goal_text}\"\n"
+            f"Supported roles: {available_roles}.\n\n"
+            f"Respond with ONLY a valid JSON object:\n"
+            f'- If one role clearly matches: {{"status": "matched", "target_role": "<exact role>", "candidate_roles": [], "intent_summary": "<1 sentence>"}}\n'
+            f'- If 2+ roles match closely: {{"status": "ambiguous", "target_role": null, "candidate_roles": ["<role1>", "<role2>"], "intent_summary": "<1 sentence>"}}\n'
+            f'- If unsupported or nonsensical: {{"status": "out_of_scope", "target_role": null, "candidate_roles": [], "intent_summary": "<1 sentence>"}}'
         )
         async with httpx.AsyncClient(timeout=3.0) as client:
             res = await client.post(
                 "https://api.openai.com/v1/chat/completions",
                 headers={"Authorization": f"Bearer {openai_key}"},
-                json={"model": "gpt-3.5-turbo", "messages": [{"role": "user", "content": prompt}], "temperature": 0.1}
+                json={"model": "gpt-3.5-turbo", "messages": [{"role": "user", "content": prompt}], "temperature": 0.1},
             )
         if res.status_code != 200:
             return None
         raw = res.json()["choices"][0]["message"]["content"] or ""
         return _validate_llm_goal_output(raw, roles, skills, "OpenAI")
-    except Exception as e:
-        print(f"[GoalParser] OpenAI call failed: {e}")
+    except Exception as exc:
+        logger.warning("[GoalParser] OpenAI call failed: %s", exc)
     return None
 
 
 def _is_uncertain_parse(res: GoalParseResponse | None) -> bool:
-    """Return True when the primary embedding parse is missing, low-confidence, or ambiguous."""
+    """Return True when the primary embedding parse is missing, out-of-scope, low-confidence, or ambiguous."""
     if res is None:
         return True
-    if res.is_ambiguous:
+    if res.status in ("ambiguous", "out_of_scope") or res.is_ambiguous:
         return True
     if res.confidence is not None and res.confidence < DENSE_CONFIDENCE_THRESHOLD:
-        return True
-    intent_lower = (res.parsed_intent or "").lower()
-    if "low confidence" in intent_lower or "did not match" in intent_lower:
         return True
     return False
 

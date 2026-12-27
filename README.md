@@ -67,7 +67,7 @@ Skillo includes curated competencies across 6 engineering tracks:
 1. **Goal Parsing (`goal_parser.py`)**: Extracts the target goal clause and scores it against cached role embeddings (`all-MiniLM-L6-v2`). Returns `status` (`matched` | `ambiguous` | `out_of_scope`) plus top `candidate_roles` using empirically calibrated thresholds (`DENSE_CONFIDENCE_THRESHOLD = 0.21`, `DENSE_AMBIGUITY_MARGIN = 0.06`).
 2. **Hybrid Skill-Gap Analysis (`gap_analysis.py`)**: Evaluates exact/alias matches → curated competency-transfer partial matches (`related_skill`) → dense cosine similarity (`≥ 0.78`) → calibrated partial band (`0.48–0.77`), with TF-IDF fallback.
 3. **Graph Generation & Ranking (`path_generator.py`, `resource_ranker.py`)**: Builds the NetworkX prerequisite DAG, computes prerequisite closure and topological ordering, ranks verified catalog resources with dense embeddings + explicit metadata, and assigns `difficulty_stage` and `estimated_hours`.
-4. **Explainable AI (`xai.py`)**: Generates fast deterministic DAG-grounded explanations on `POST /recommend`; supports optional Gemini synthesis on `POST /explain` guarded by Pydantic schema + graph-fact validation (100% rejection of ungrounded claims).
+4. **Explainable AI (`xai.py`)**: Generates fast deterministic DAG-grounded explanations on `POST /recommend`; supports optional Gemini synthesis on `POST /explain` guarded by Pydantic schema + graph-fact validation (rejects malformed outputs and unapproved prerequisite/downstream references in tested adversarial cases).
 5. **Stateless Adaptive Feedback (`feedback.py`)**: Mutates the caller's roadmap steps deterministically and returns the updated trajectory for the frontend to save in `localStorage`.
 
 ---
@@ -169,7 +169,7 @@ Recorded in [`evaluation/results/v3_baseline_results.json`](evaluation/results/v
 | Roadmap DAG Validity & Violations | 0 | 0 | **DAG=True, 0 violations** | 0 | PASS |
 | Invalid Catalog Resource URLs | 0 | 0 | **0** | 0 | PASS |
 | Stages & Estimated Hours Coverage | — | Missing | **100% present** | 100% | PASS |
-| Adversarial XAI Grounding Rejection | — | Not measured | **4/4 rejected** | 100% | PASS |
+| Adversarial XAI Struct Guard | — | Not measured | **4/4 rejected** | Tested payloads | PASS |
 
 </div>
 

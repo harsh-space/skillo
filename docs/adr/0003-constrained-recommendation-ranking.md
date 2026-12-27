@@ -21,17 +21,17 @@ We implement a **constrained multi-factor scoring and ranking algorithm** (`serv
 2. **Multi-Factor Score**:
    $$\text{FinalScore}(r) = w_r \cdot S_{\text{relevance}}(r, s) + w_d \cdot S_{\text{difficulty}}(r, l) + w_q \cdot S_{\text{quality}}(r) + w_f \cdot S_{\text{format}}(r, p)$$
    Where:
-   - $S_{\text{relevance}}$: Vector similarity between milestone skill embedding and resource tags/description.
-   - $S_{\text{difficulty}}$: Penalty distance between learner proficiency level $l$ and resource difficulty target.
+   - $S_{\text{relevance}}$: Dense cosine similarity between milestone skill text and resource title/type text (with lexical overlap fallback).
+   - $S_{\text{difficulty}}$: Penalty distance between learner proficiency target ($0.15$ remedial, else $0.35 + 0.45 \times \text{gap\_score}$) and resource difficulty metadata.
    - $S_{\text{quality}}$: Resource-type quality prior (`course = 1.0`, `project = 0.90`, `assessment = 0.80`) rather than external community review scores.
-   - $S_{\text{format}}$: Learner preference alignment (video vs documentation vs interactive coding).
+   - $S_{\text{format}}$: Caller format preference alignment (`course` | `project` | `assessment`).
 
 ---
 
 ## Consequences
 
 ### Positive
-- **100% Valid Resource URLs**: Guarantees zero 404 dead links or fabricated domains.
+- **Catalog-Only Resource URLs**: Prevents URLs outside the curated catalog (`seed_resources.json`) from being recommended. Live HTTP reachability is tracked separately from catalog membership.
 - **Personalized Pacing**: Novices receive beginner-friendly interactive courses; experienced engineers transitioning disciplines receive high-density architectural documentation and codebases.
 - **Fast Execution**: Pure algebraic vector-matrix ranking executes in $< 10$ms on CPU.
 
