@@ -1,0 +1,52 @@
+name: Skillo AI CI
+
+on:
+  push:
+    branches: [main, v3]
+  pull_request:
+    branches: [main, v3]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Pre-download and verify FastEmbed ONNX model
+        run: |
+          python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='sentence-transformers/all-MiniLM-L6-v2')"
+          python -c "import sys; sys.path.insert(0, 'backend'); from app.services.embedding_service import get_embedding_diagnostics; d = get_embedding_diagnostics(); print(d); assert d['backend'].startswith('fastembed:'), f'Expected fastembed backend, got {d}'"
+      - name: Run pytest suite (FastEmbed ONNX)
+        run: pytest -q
+      - name: Verify evaluation artifact provenance
+        run: python evaluation/experiments/verify_v3_pipeline.py --verify-provenance
+      - name: Run release evaluation gates (FastEmbed ONNX)
+        env:
+          HF_HUB_OFFLINE: "0"
+          TRANSFORMERS_OFFLINE: "0"
+        run: python evaluation/experiments/verify_v3_pipeline.py
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+          cache-dependency-path: "frontend/package-lock.json"
+      - name: Install dependencies
+        run: npm ci
+      - name: Run unit tests
+        run: npm test
+      - name: Type-check
+        run: npx tsc --noEmit
+      - name: Build production bundle
+        run: npm run build

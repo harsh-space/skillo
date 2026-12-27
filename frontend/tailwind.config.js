@@ -8,35 +8,51 @@ module.exports = {
   darkMode: 'class',
   theme: {
     extend: {
-      colors: {
-        background: '#090d16',
-        surface: '#0f172a',
-        surfaceBorder: '#1e293b',
-        primary: {
-          50: '#eef2ff',
-          100: '#e0e7ff',
-          200: '#c7d2fe',
-          300: '#a5b4fc',
-          400: '#818cf8',
-          500: '#6366f1',
-          600: '#4f46e5',
-          700: '#4338ca',
-          800: '#3730a3',
-          900: '#312e81',
-        },
-        accent: {
-          cyan: '#06b6d4',
-          emerald: '#10b981',
-          amber: '#f59e0b',
-          violet: '#8b5cf6',
-          rose: '#f43f5e'
-        }
+      fontFamily: {
+        serif: ['var(--font-serif)', '"Instrument Serif"', 'Georgia', 'serif'],
+        sans: ['var(--font-sans)', 'Inter', 'system-ui', 'sans-serif'],
+        mono: ['var(--font-mono)', '"JetBrains Mono"', 'monospace'],
       },
-      backgroundImage: {
-        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
-        'glass-gradient': 'linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 100%)',
-      }
+      colors: {
+        background: 'var(--bg-base)',
+        surface: 'var(--surface-card)',
+        elevated: 'var(--surface-elevated)',
+        surfaceBorder: 'var(--border-subtle)',
+        terracotta: {
+          DEFAULT: '#e07b53',
+          hover: '#e88e6a',
+          muted: '#b96543',
+          soft: 'rgba(224, 123, 83, 0.12)',
+        },
+        warm: {
+          50: '#f5f1ec',
+          100: '#e8e2da',
+          200: '#cfc7bd',
+          300: '#b4aba2',
+          400: '#8d837a',
+          500: '#6e655d',
+          600: '#4a433d',
+          700: '#2e2925',
+          800: '#211d1a',
+          900: '#171412',
+          950: '#12100e',
+        },
+        status: {
+          success: '#6fb88a',
+          warning: '#e0a153',
+          danger: '#d96b6b',
+        },
+      },
+      boxShadow: {
+        nav: '0 18px 48px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 242, 232, 0.08)',
+        card: '0 24px 60px -24px rgba(0, 0, 0, 0.65)',
+        pill: '0 8px 24px -8px rgba(0, 0, 0, 0.5)',
+      },
+      borderRadius: {
+        card: '20px',
+        stat: '36px',
+      },
     },
   },
   plugins: [],
-}
+};

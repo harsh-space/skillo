@@ -1,7 +1,7 @@
 # ADR-0001: Compact Sentence Transformers vs. Generative LLMs for Semantic Matching
 
-- **Status**: Accepted
-- **Date**: 2026-09-17
+- **Status**: Accepted (Updated in v3.0.0)
+- **Date**: 2026-09-17 (updated 2026-12-27)
 - **Deciders**: Skillo AI Core Team
 
 ---
@@ -35,6 +35,11 @@ Generative LLMs (Gemini Flash / OpenAI) will be relegated strictly to:
 - **Strict Grounding**: Vector search is executed against precomputed index tensors representing verified taxonomy entities; it is impossible for the vector search to invent an ungrounded entity.
 - **Offline Resilience**: Roadmap generation can run completely offline or in low-connectivity environments.
 - **Zero API Incurred Cost**: No per-token charges for matching.
+
+## Implementation Notes (v3.0.0)
+- Deployed runtime prioritizes `fastembed` (`ONNX Runtime`, zero PyTorch) with automatic fallback to `sentence-transformers` when installed locally, and finally character n-gram TF-IDF (`SKILLO_DISABLE_DENSE_EMBEDDINGS=1`).
+- Empirically calibrated thresholds on the 40-case benchmark: `DENSE_CONFIDENCE_THRESHOLD = 0.21`, `DENSE_AMBIGUITY_MARGIN = 0.06` (`27/30 = 90.0%` supported accuracy, `0.921` macro-F1, `3/4` ambiguous detected, `4/6` out-of-scope rejected).
+- When `status == "ambiguous"`, the frontend surfaces clickable candidate role choices; when `status == "out_of_scope"`, it shows a clear unsupported-goal notice.
 
 ### Negative / Trade-offs
 - Requires lightweight model weights (~80MB-120MB) to be downloaded or bundled.

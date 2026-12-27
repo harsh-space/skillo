@@ -18,13 +18,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Pre-download the quantized ONNX model during build so Render cold starts stay fast & low-RAM
 RUN python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='sentence-transformers/all-MiniLM-L6-v2', cache_dir='/app/.fastembed_cache')"
 
-# Copy backend code and data
+# Copy backend code and read-only seed taxonomy
 COPY backend/ /app/backend/
-COPY scripts/ /app/scripts/
 
-# Seed initial database on build
 WORKDIR /app/backend
-RUN python ../scripts/seed_db.py
 
 EXPOSE 8000
 

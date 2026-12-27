@@ -83,6 +83,36 @@ def _normalize_skill(text: str) -> str:
     return cleaned
 
 
+# Explicit competency-transfer map for PARTIAL_MATCH relationships (ADR-0002).
+# Semantic similarity alone does not capture asymmetric transfer (e.g., Kubernetes
+# implies familiarity with Docker, FastAPI implies familiarity with REST APIs).
+_RELATED_PARTIAL_SKILLS: Dict[str, List[str]] = {
+    "sql & relational databases": ["postgresql", "mysql", "sqlite", "postgres", "mariadb"],
+    "rest apis": ["fastapi", "django", "flask", "express", "express.js", "spring boot", "graphql"],
+    "docker & containers": ["kubernetes", "k8s", "podman", "helm", "openshift", "container orchestration"],
+    "react": ["javascript", "js", "next.js", "nextjs", "vue", "angular", "preact"],
+    "typescript": ["javascript", "js", "es6"],
+    "next.js": ["react", "javascript", "node.js"],
+    "llm applications & rag systems": ["deep learning", "deep learning & pytorch", "pytorch", "tensorflow", "nlp", "transformers", "natural language processing"],
+    "deep learning & pytorch": ["machine learning", "ml", "numpy", "scikit-learn", "tensorflow", "keras"],
+    "kubernetes & orchestration": ["docker", "containers", "terraform", "helm"],
+    "ci/cd pipelines": ["github actions", "jenkins", "gitlab ci", "docker", "automation"],
+    "git & github": ["ci/cd pipelines", "gitlab", "bitbucket"],
+    "cloud basics (aws / gcp)": ["azure", "heroku", "vercel", "digitalocean", "terraform"],
+    "web security & owasp": ["authentication", "jwt", "oauth", "https", "csrf"],
+    "vector databases & embeddings": ["pinecone", "qdrant", "chromadb", "faiss", "weaviate", "nlp"],
+    "machine learning fundamentals": ["pandas", "numpy", "statistics", "python (basic)", "data science"],
+}
+
+
+def _tier_related_partial_match(learner_skill: str, req_name: str) -> bool:
+    """Return True if learner_skill is a curated partial/adjacent competency for req_name."""
+    ls = _normalize_skill(learner_skill)
+    rn = _normalize_skill(req_name)
+    related_list = _RELATED_PARTIAL_SKILLS.get(rn, [])
+    return ls in related_list
+
+
 def _tier1_exact_or_alias_match(learner_skill: str, req_name: str, req_id: str) -> bool:
     """Return True if learner_skill matches req_name via exact string or domain alias."""
     ls = _normalize_skill(learner_skill)
@@ -259,49 +289,60 @@ def run_gap_analysis(
                 best_match_skill = tier1_hit
                 match_tier = "exact_or_alias"
                 is_matched = True
-            elif use_dense:
-                # Tier 2 & 3: Dense MiniLM cosine similarity
-                req_vec = req_dense_embs[idx]
-                sims = np.clip(curr_dense_embs @ req_vec, 0.0, 1.0)
-                best_c_idx = int(np.argmax(sims))
-                best_sim = float(sims[best_c_idx])
-                best_match_skill = current_skills[best_c_idx]
-                if best_sim >= DENSE_MATCH_THRESHOLD:
-                    match_tier = "dense_semantic"
-                    is_matched = True
-                elif best_sim >= DENSE_PARTIAL_THRESHOLD:
-                    match_tier = "partial_match"
+            else:
+                # Tier 1.5: Explicit curated competency-transfer partial match
+                related_hit = next(
+                    (cs for cs in current_skills if _tier_related_partial_match(cs, req_name)),
+                    None,
+                )
+                if related_hit is not None:
+                    best_sim = 0.62
+                    best_match_skill = related_hit
+                    match_tier = "related_skill"
                     is_partial = True
-            elif has_encoder and current_embeddings:
-                req_emb = get_skill_embedding(req_name, req_desc)
-                if req_emb is not None:
-                    for cs_name, cs_emb in current_embeddings:
-                        sim = _compute_cosine_similarity(req_emb, cs_emb)
+                elif use_dense:
+                    # Tier 2 & 3: Dense MiniLM cosine similarity
+                    req_vec = req_dense_embs[idx]
+                    sims = np.clip(curr_dense_embs @ req_vec, 0.0, 1.0)
+                    best_c_idx = int(np.argmax(sims))
+                    best_sim = float(sims[best_c_idx])
+                    best_match_skill = current_skills[best_c_idx]
+                    if best_sim >= DENSE_MATCH_THRESHOLD:
+                        match_tier = "dense_semantic"
+                        is_matched = True
+                    elif best_sim >= DENSE_PARTIAL_THRESHOLD:
+                        match_tier = "partial_match"
+                        is_partial = True
+                elif has_encoder and current_embeddings:
+                    req_emb = get_skill_embedding(req_name, req_desc)
+                    if req_emb is not None:
+                        for cs_name, cs_emb in current_embeddings:
+                            sim = _compute_cosine_similarity(req_emb, cs_emb)
+                            if sim > best_sim:
+                                best_sim = sim
+                                best_match_skill = cs_name
+                    if best_sim >= threshold:
+                        is_matched = True
+                        match_tier = "tfidf"
+                    elif best_sim >= TFIDF_PARTIAL_THRESHOLD:
+                        is_partial = True
+                        match_tier = "partial_match"
+                    else:
+                        match_tier = "gap"
+                else:
+                    for cs_name in current_skills:
+                        sim = _fallback_similarity(req_name, cs_name)
                         if sim > best_sim:
                             best_sim = sim
                             best_match_skill = cs_name
-                if best_sim >= threshold:
-                    is_matched = True
-                    match_tier = "tfidf"
-                elif best_sim >= TFIDF_PARTIAL_THRESHOLD:
-                    is_partial = True
-                    match_tier = "partial_match"
-                else:
-                    match_tier = "gap"
-            else:
-                for cs_name in current_skills:
-                    sim = _fallback_similarity(req_name, cs_name)
-                    if sim > best_sim:
-                        best_sim = sim
-                        best_match_skill = cs_name
-                if best_sim >= threshold:
-                    is_matched = True
-                    match_tier = "fallback"
-                elif best_sim >= TFIDF_PARTIAL_THRESHOLD:
-                    is_partial = True
-                    match_tier = "partial_match"
-                else:
-                    match_tier = "gap"
+                    if best_sim >= threshold:
+                        is_matched = True
+                        match_tier = "fallback"
+                    elif best_sim >= TFIDF_PARTIAL_THRESHOLD:
+                        is_partial = True
+                        match_tier = "partial_match"
+                    else:
+                        match_tier = "gap"
 
         if is_matched:
             status = "matched"

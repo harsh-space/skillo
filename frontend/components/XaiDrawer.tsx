@@ -15,101 +15,108 @@ export default function XaiDrawer({ step, targetRole, isOpen, onClose }: XaiDraw
   if (!isOpen || !step) return null;
 
   return (
-    /* Compact Sticky Card fitting directly into the column area beside the roadmap */
-    <div className="sticky top-24 glass-card rounded-2xl p-4 sm:p-5 border border-indigo-500/40 shadow-2xl shadow-black/80 backdrop-blur-xl bg-slate-950/85 animate-in fade-in slide-in-from-top-3 duration-200 space-y-4">
+    <div className="sticky top-24 glass-card rounded-[20px] p-5 border border-[rgba(224,123,83,0.3)] space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
+      <div className="flex items-center justify-between pb-3 border-b border-[rgba(255,242,232,0.08)]">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-full bg-[rgba(224,123,83,0.12)] border border-[rgba(224,123,83,0.28)] text-[#e07b53] flex items-center justify-center shrink-0">
             <Sparkles className="w-3.5 h-3.5" />
           </div>
           <div>
-            <h3 className="text-xs font-bold text-white uppercase tracking-wider">Explainable AI (XAI)</h3>
-            <span className="text-[10px] text-slate-400 font-medium">Step #{step.step} Recommendation</span>
+            <h3 className="text-[11px] font-medium text-[#e07b53] uppercase tracking-[0.14em]">
+              Why this step
+            </h3>
+            <span className="font-mono text-[10px] text-[#8d837a]">
+              Step {String(step.step).padStart(2, '0')} · {step.difficulty_stage || 'core'}
+            </span>
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-          title="Close Pop-up"
+          className="p-1.5 rounded-full text-[#8d837a] hover:text-[#f5f1ec] hover:bg-[#2a2420] transition-colors cursor-pointer"
+          aria-label="Close explanation panel"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Skill Milestone Title */}
+      {/* Title */}
       <div>
-        <span className={`text-[9px] uppercase font-mono px-2 py-0.5 rounded-full font-bold inline-block ${
-          step.is_remedial ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-        }`}>
-          {step.is_remedial ? 'Remedial Module' : `Step ${step.step} Milestone`}
+        <span
+          className={`text-[10px] uppercase font-mono px-2.5 py-0.5 rounded-full inline-block mb-2 border ${
+            step.is_remedial
+              ? 'bg-[rgba(224,161,83,0.12)] text-[#e0a153] border-[rgba(224,161,83,0.3)]'
+              : 'eyebrow-pill'
+          }`}
+        >
+          {step.is_remedial ? 'Remedial Module' : `Milestone ${step.step}`}
         </span>
-        <h2 className="text-lg font-extrabold text-white mt-1 tracking-tight truncate">{step.skill_name}</h2>
+        <h2 className="font-serif text-2xl text-[#f5f1ec] leading-tight">{step.skill_name}</h2>
       </div>
 
-      {/* Grounded Plain-Language Explanation */}
-      <div className="p-3.5 rounded-xl border border-indigo-500/30 bg-indigo-950/30 shadow-inner">
-        <div className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-300 mb-1">
-          <ShieldCheck className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-          <span>Grounded Justification:</span>
+      {/* Grounded Rationale */}
+      <div className="p-4 rounded-2xl border border-[rgba(224,123,83,0.25)] bg-[rgba(224,123,83,0.06)]">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#e09a7c] mb-1.5">
+          <ShieldCheck className="w-3.5 h-3.5 text-[#e07b53] shrink-0" />
+          <span>DAG-grounded rationale</span>
         </div>
-        <p className="text-xs text-slate-200 leading-relaxed font-sans">
-          {step.explanation || "Recommended to satisfy prerequisite dependencies and close core competency gaps identified from your goal."}
+        <p className="text-[13px] text-[#e8e2da] leading-relaxed">
+          {step.explanation ||
+            'Recommended to satisfy prerequisite dependencies and close core skill gaps identified from your goal.'}
         </p>
       </div>
 
       {/* Fact Matrix */}
       <div className="space-y-2 text-xs">
-        <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-          Underlying Signals:
+        <h4 className="text-[10px] font-medium text-[#8d837a] uppercase tracking-[0.14em]">
+          Underlying signals
         </h4>
 
-        {/* Target Role */}
-        <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center gap-2">
-          <Target className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+        <div className="p-3 rounded-xl bg-[#14110f] border border-[rgba(255,242,232,0.07)] flex items-center gap-2.5">
+          <Target className="w-3.5 h-3.5 text-[#e07b53] shrink-0" />
           <div className="min-w-0">
-            <span className="text-[9px] text-slate-400 block">Target Role</span>
-            <span className="text-xs font-semibold text-white truncate block">{targetRole}</span>
+            <span className="text-[10px] text-[#8d837a] block">Target role</span>
+            <span className="text-xs font-medium text-[#f5f1ec] truncate block">{targetRole}</span>
           </div>
         </div>
 
-        {/* Prerequisites */}
-        <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-start gap-2">
-          <Network className="w-3.5 h-3.5 text-cyan-400 mt-0.5 shrink-0" />
+        <div className="p-3 rounded-xl bg-[#14110f] border border-[rgba(255,242,232,0.07)] flex items-start gap-2.5">
+          <Network className="w-3.5 h-3.5 text-[#b4aba2] mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">
-            <span className="text-[9px] text-slate-400 block">Prerequisites</span>
+            <span className="text-[10px] text-[#8d837a] block">Prerequisites</span>
             {step.prerequisites && step.prerequisites.length > 0 ? (
-              <div className="flex flex-wrap gap-1 mt-1">
+              <div className="flex flex-wrap gap-1.5 mt-1.5">
                 {step.prerequisites.map((p, idx) => (
-                  <span key={idx} className="px-1.5 py-0.2 rounded bg-cyan-950/60 border border-cyan-500/30 text-cyan-300 text-[10px] font-medium">
+                  <span
+                    key={idx}
+                    className="px-2 py-0.5 rounded-full bg-[#211d1a] border border-[rgba(255,242,232,0.1)] text-[#cfc7bd] text-[10px]"
+                  >
                     {p}
                   </span>
                 ))}
               </div>
             ) : (
-              <span className="text-[10px] text-slate-300 font-medium">Foundational</span>
+              <span className="text-[11px] text-[#cfc7bd]">Foundational entry point</span>
             )}
           </div>
         </div>
 
-        {/* Gap Score */}
-        <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center gap-2">
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+        <div className="p-3 rounded-xl bg-[#14110f] border border-[rgba(255,242,232,0.07)] flex items-center gap-2.5">
+          <CheckCircle2 className="w-3.5 h-3.5 text-[#6fb88a] shrink-0" />
           <div className="min-w-0">
-            <span className="text-[9px] text-slate-400 block">Skill Gap Similarity</span>
-            <span className="text-xs font-semibold text-white">
-              {step.gap_score ? `${(step.gap_score * 100).toFixed(0)}% Profile Similarity` : "0% Prior Coverage"}
+            <span className="text-[10px] text-[#8d837a] block">Prior skill similarity</span>
+            <span className="text-xs font-mono text-[#f5f1ec]">
+              {step.gap_score ? `${(step.gap_score * 100).toFixed(0)}% profile match` : '0% prior coverage'}
             </span>
           </div>
         </div>
       </div>
 
-      {/* Footer Close Button */}
       <button
         type="button"
         onClick={onClose}
-        className="w-full py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer"
+        className="w-full py-2 rounded-full bg-[#241f1b] hover:bg-[#2e2823] border border-[rgba(255,242,232,0.1)] text-[#cfc7bd] hover:text-[#f5f1ec] text-xs font-medium transition-colors cursor-pointer"
       >
         Dismiss
       </button>

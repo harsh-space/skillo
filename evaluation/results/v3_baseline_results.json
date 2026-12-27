@@ -1,0 +1,226 @@
+{
+  "version": "v3.0.1",
+  "provenance": {
+    "git_sha": "48c03fa",
+    "embedding_backend": "sentence-transformers:all-MiniLM-L6-v2",
+    "dense_embeddings_active": true,
+    "fallback_active": false,
+    "python_version": "3.13.15",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "timestamp": "2026-12-27T20:13:55Z",
+    "thresholds": {
+      "dense_confidence": 0.21,
+      "dense_ambiguity_margin": 0.06,
+      "dense_match": 0.78,
+      "dense_partial": 0.48
+    },
+    "dataset_hashes": {
+      "goal_benchmark": "67227a1cc57d27b1dabd215f8328200f36fd9e24d48cbcc00e2be57251d7a81f",
+      "goal_holdout_benchmark": "05dbebe0032969f8b54d552a0519bbd0794d680047e5c4c5c02582b5692c5ed9",
+      "skill_gap_benchmark": "78ab74632fed8421d34188aef9d651205c24695d4e5d4f2057e475fc56f495c4",
+      "resource_ranking_benchmark": "c65839b625d156374ba4c0831162adf89db2a0c87bb3cdaa8a4fef433730abe9"
+    },
+    "taxonomy_hashes": {
+      "seed_roles": "679c7dc8775f0733d9af58b866c0320850cea230060a55be26f8eddc6db106b3",
+      "seed_skills": "e2468c4802b227b9eec00ad3fb058212968b52112fc08ed80d0fb983099a14c4",
+      "seed_prerequisites": "c0d92dd9bae3c9e56ad33df821f02521273d7656f7e89fe3021a008b14259b1d",
+      "seed_resources": "70ad28e9367fb74c8f354dec1d00ba309d55026c61fe5d982170cc0492a04375"
+    }
+  },
+  "goal_classification": {
+    "total_dataset_cases": 40,
+    "supported_total": 30,
+    "supported_correct": 27,
+    "accuracy": 0.9,
+    "macro_precision": 0.9345,
+    "macro_recall": 0.925,
+    "macro_f1": 0.921,
+    "p50_latency_ms": 23.35,
+    "p95_latency_ms": 51.17,
+    "ambiguous_total": 4,
+    "ambiguous_detected": 3,
+    "ambiguous_detection_rate": 0.75,
+    "out_of_scope_total": 6,
+    "out_of_scope_rejected": 4,
+    "out_of_scope_rejection_rate": 0.6667,
+    "supported_failures": [
+      {
+        "query": "mchine lerning engineerng",
+        "expected": "role_ml_engineer",
+        "predicted": "role_ai_engineer",
+        "status": "matched"
+      },
+      {
+        "query": "I want to build web apps using containerization, microservices, and automation pipelines",
+        "expected": "role_devops_engineer",
+        "predicted": "role_fullstack_developer",
+        "status": "ambiguous"
+      },
+      {
+        "query": "I want to work with neural networks and statistical modeling",
+        "expected": "role_ml_engineer",
+        "predicted": null,
+        "status": "out_of_scope"
+      }
+    ],
+    "ambiguous_misses": [
+      {
+        "query": "I want to use FastAPI to build microservices deployed on AWS with Kubernetes",
+        "status": "matched",
+        "confidence": 0.3118
+      }
+    ],
+    "out_of_scope_misses": [
+      {
+        "query": "I want to become a data engineer building ETL pipelines and Kafka streams",
+        "predicted": "role_devops_engineer",
+        "confidence": 0.3872
+      },
+      {
+        "query": "I want to work as a mobile developer for iOS and Android apps",
+        "predicted": "role_frontend_developer",
+        "confidence": 0.4003
+      }
+    ]
+  },
+  "goal_holdout": {
+    "note": "Independent held-out split NOT used for threshold tuning (small sample).",
+    "supported_correct": 7,
+    "supported_total": 8,
+    "supported_accuracy": 0.875,
+    "out_of_scope_rejected": 2,
+    "out_of_scope_total": 2,
+    "out_of_scope_rejection_rate": 1.0,
+    "supported_failures": [
+      {
+        "query": "I want to ship production LLM retrieval systems using vector databases",
+        "expected": "role_ai_engineer",
+        "predicted": "role_backend_developer",
+        "status": "ambiguous",
+        "confidence": 0.2822
+      }
+    ],
+    "out_of_scope_failures": []
+  },
+  "skill_gap_analysis": {
+    "tp": 10,
+    "fp": 0,
+    "tn": 4,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "p50_latency_ms": 17.23,
+    "partial_flagged": 8,
+    "partial_total": 10,
+    "partial_recall": 0.8,
+    "partial_observations": [
+      {
+        "required_skill": "SQL & Relational Databases",
+        "learner_skill": "PostgreSQL",
+        "similarity": 0.62,
+        "match_tier": "related_skill",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "REST APIs",
+        "learner_skill": "FastAPI",
+        "similarity": 0.62,
+        "match_tier": "related_skill",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "React",
+        "learner_skill": "JavaScript",
+        "similarity": 0.62,
+        "match_tier": "related_skill",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "Docker & Containers",
+        "learner_skill": "Kubernetes",
+        "similarity": 0.62,
+        "match_tier": "related_skill",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "LLM Applications & RAG Systems",
+        "learner_skill": "Deep Learning & PyTorch",
+        "similarity": 0.62,
+        "match_tier": "related_skill",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "Git & GitHub",
+        "learner_skill": "CI/CD Pipelines",
+        "similarity": 0.62,
+        "match_tier": "related_skill",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "TypeScript",
+        "learner_skill": "JavaScript",
+        "similarity": 0.62,
+        "match_tier": "related_skill",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "Authentication & JWT",
+        "learner_skill": "REST APIs",
+        "similarity": 0.383,
+        "match_tier": "gap",
+        "is_partial_match": false
+      },
+      {
+        "required_skill": "Kubernetes",
+        "learner_skill": "Docker & Containers",
+        "similarity": 0.631,
+        "match_tier": "partial_match",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "Data Analysis & Pandas",
+        "learner_skill": "Python (advanced)",
+        "similarity": 0.369,
+        "match_tier": "gap",
+        "is_partial_match": false
+      }
+    ]
+  },
+  "resource_ranking": {
+    "queries_evaluated": 8,
+    "mrr_at_3": 0.875,
+    "precision_at_1": 0.75
+  },
+  "roadmap_invariants": {
+    "is_dag": true,
+    "roles_checked": 6,
+    "total_violations": 0,
+    "prerequisite_closure_violations": 0,
+    "non_catalog_urls": 0,
+    "missing_stage_or_hours": 0
+  },
+  "xai_grounding": {
+    "scope_note": "Tests structured schema & referenced entity validation only; does not prove arbitrary free-text entailment.",
+    "adversarial_total": 4,
+    "adversarial_rejected": 4,
+    "valid_accepted": true
+  },
+  "gates": {
+    "goal_accuracy_ge_0_90": true,
+    "goal_macro_f1_ge_0_90": true,
+    "goal_ambiguous_detection_ge_0_50": true,
+    "goal_out_of_scope_rejection_ge_0_50": true,
+    "holdout_supported_ge_0_75": true,
+    "holdout_oos_ge_0_50": true,
+    "skill_f1_ge_0_95": true,
+    "resource_mrr_at_3_ge_0_85": true,
+    "roadmap_zero_violations": true,
+    "roadmap_is_dag": true,
+    "roadmap_prerequisite_closure_valid": true,
+    "catalog_url_membership_100pct": true,
+    "roadmap_stages_and_hours_present": true,
+    "xai_structured_adversarial_rejected": true
+  },
+  "all_gates_passed": true
+}

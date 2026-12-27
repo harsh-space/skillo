@@ -4,209 +4,195 @@ import React, { useState, useEffect } from 'react';
 import GoalInput from '../components/GoalInput';
 import Dashboard from '../components/Dashboard';
 import OrbitBackground from '../components/OrbitBackground';
-import AuthCard from '../components/AuthCard';
 import HistoryDrawer from '../components/HistoryDrawer';
-import { UserSession, RoadmapData } from '../lib/api';
-import { History, LogOut } from 'lucide-react';
+import {
+  SavedRoadmapEntry,
+  getActiveRoadmap,
+  saveRoadmapResult,
+  updateSavedRoadmapStepsResult,
+} from '../lib/localStorage';
+import { RoadmapData, RoadmapStep } from '../lib/api';
+import { History, AlertTriangle } from 'lucide-react';
 
 export default function Home() {
-  const [session, setSession] = useState<UserSession | null>(null);
-  const [currentStep, setCurrentStep] = useState<'auth' | 'onboarding' | 'dashboard'>('auth');
+  const [currentStep, setCurrentStep] = useState<'onboarding' | 'dashboard'>('onboarding');
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-  const [activeRoadmapData, setActiveRoadmapData] = useState<RoadmapData | null>(null);
-  const [learnerData, setLearnerData] = useState<{
-    learner_id: string;
-    name: string;
-    current_skills: string[];
-    target_role: string;
-    target_role_id: string;
-    target_skills: string[];
-  } | null>(null);
+  const [activeEntry, setActiveEntry] = useState<SavedRoadmapEntry | null>(null);
+  const [storageWarning, setStorageWarning] = useState<string | null>(null);
 
-  // Restore session from localStorage on mount
+  // Restore last active roadmap from browser localStorage on mount
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem('skillo_session');
-      if (stored) {
-        const parsed: UserSession = JSON.parse(stored);
-        if (parsed && parsed.name) {
-          setSession(parsed);
-          setCurrentStep('onboarding');
-        }
-      }
-    } catch {
-      // ignore
+    const saved = getActiveRoadmap();
+    if (saved) {
+      setActiveEntry(saved);
+      setCurrentStep('dashboard');
     }
   }, []);
 
-  const handleAuthSuccess = (newSession: UserSession) => {
-    setSession(newSession);
-    try {
-      localStorage.setItem('skillo_session', JSON.stringify(newSession));
-    } catch {
-      // ignore
+  const handleRoadmapGenerated = (
+    data: RoadmapData,
+    goalText: string,
+    currentSkills: string[]
+  ) => {
+    const result = saveRoadmapResult(data, goalText, currentSkills);
+    setActiveEntry(result.entry);
+    if (!result.saved) {
+      setStorageWarning(
+        result.reason === 'unsupported_schema_version'
+          ? 'This roadmap could not be saved because existing browser data uses a newer schema version.'
+          : 'This roadmap is shown for this session, but browser storage is full or unavailable.'
+      );
+    } else {
+      setStorageWarning(null);
     }
-    setCurrentStep('onboarding');
-  };
-
-  const handleLogout = () => {
-    setSession(null);
-    setLearnerData(null);
-    setActiveRoadmapData(null);
-    try {
-      localStorage.removeItem('skillo_session');
-    } catch {
-      // ignore
-    }
-    setCurrentStep('auth');
-  };
-
-  const handleOnboardingComplete = (data: {
-    learner_id: string;
-    name: string;
-    current_skills: string[];
-    target_role: string;
-    target_role_id: string;
-    target_skills: string[];
-  }) => {
-    setActiveRoadmapData(null);
-    setLearnerData(data);
     setCurrentStep('dashboard');
   };
 
-  const handleSelectHistoryRoadmap = (data: RoadmapData) => {
-    setActiveRoadmapData(data);
-    setLearnerData({
-      learner_id: data.learner_id,
-      name: session?.name || 'Learner',
-      current_skills: data.roadmap.filter((s) => s.status === 'completed').map((s) => s.skill_name),
-      target_role: data.target_role,
-      target_role_id: data.target_role_id,
-      target_skills: data.roadmap.map((s) => s.skill_name),
-    });
+  const handleSelectSavedEntry = (entry: SavedRoadmapEntry) => {
+    setActiveEntry(entry);
+    setStorageWarning(null);
     setCurrentStep('dashboard');
+  };
+
+  const handleStepsUpdated = (
+    updatedSteps: RoadmapStep[],
+    newlyMasteredSkill?: string | null
+  ) => {
+    if (!activeEntry) return;
+    const result = updateSavedRoadmapStepsResult(
+      activeEntry.id,
+      updatedSteps,
+      newlyMasteredSkill,
+      activeEntry
+    );
+    if (!result) return;
+    setActiveEntry(result.updated);
+    if (!result.saved) {
+      setStorageWarning(
+        result.reason === 'unsupported_schema_version'
+          ? 'Progress is active for this session only because existing browser data uses a newer schema version.'
+          : 'Progress is updated for this session, but could not be saved to browser storage.'
+      );
+    } else {
+      setStorageWarning(null);
+    }
   };
 
   const handleReset = () => {
-    setActiveRoadmapData(null);
+    setStorageWarning(null);
     setCurrentStep('onboarding');
   };
 
   return (
-    <main className={`min-h-screen relative overflow-x-hidden ${currentStep === 'onboarding' || currentStep === 'auth' ? 'md:overflow-y-hidden md:h-screen overflow-y-auto min-h-screen' : ''}`}>
-      {/* Background Orbit & Starfield */}
+    <main className="min-h-screen relative overflow-x-hidden flex flex-col">
       <OrbitBackground isDashboard={currentStep === 'dashboard'} />
 
-      {/* Top Brand Header Banner */}
-      <header className="border-b border-slate-800/80 bg-slate-950/50 backdrop-blur-md sticky top-0 z-40 py-2.5 sm:py-3.5 shadow-lg shadow-black/20 px-3 sm:px-8">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          {/* Left History Drawer Trigger Button */}
-          <div className="w-auto sm:w-36 flex items-center justify-start">
-            {session ? (
-              <button
-                type="button"
-                onClick={() => setIsHistoryOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-200 text-xs font-semibold shadow-sm transition-all cursor-pointer active:scale-95 group"
-                title="View Past Roadmaps & Completed Tasks History"
-              >
-                <History className="w-3.5 h-3.5 text-indigo-400 group-hover:rotate-[-20deg] transition-transform" />
-                <span className="hidden sm:inline">History</span>
-              </button>
-            ) : (
-              <div className="w-20 hidden sm:block" />
-            )}
-          </div>
+      {/* Compact Floating Obsidian Pill Navbar */}
+      <header className="sticky top-0 z-40 pt-4 sm:pt-5 px-3 pointer-events-none flex justify-center">
+        <nav
+          aria-label="Primary"
+          className="nav-pill pointer-events-auto w-fit rounded-full px-2.5 sm:px-3 py-1.5 flex items-center gap-2 sm:gap-2.5"
+        >
+          {/* Brand Mark (returns to Goal input) */}
+          <button
+            type="button"
+            onClick={() => setCurrentStep('onboarding')}
+            className="flex items-center gap-0.5 pl-2 pr-1.5 py-1 rounded-full font-mono text-sm font-semibold tracking-tight text-[#f5f1ec] hover:opacity-85 transition-opacity cursor-pointer shrink-0"
+            title="Skillo home"
+          >
+            <span className="text-[#e07b53]">&lt;/</span>
+            <span>skillo</span>
+            <span className="text-[#e07b53]">&gt;</span>
+          </button>
 
-          {/* Centered Brand Title */}
-          <div className="flex flex-col items-center justify-center text-center gap-0.5 mx-auto">
-            <span className="font-black text-2xl sm:text-3xl bg-gradient-to-r from-white via-indigo-200 to-indigo-400 bg-clip-text text-transparent tracking-tight cursor-default select-none">
-              Skillo AI
-            </span>
-            <span className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-indigo-300/80 uppercase">
-              Next-Gen • Career Roadmap • Assistant
-            </span>
-          </div>
+          <span className="h-4 w-px bg-[rgba(255,242,232,0.12)]" aria-hidden="true" />
 
-          {/* Right User Session & Logout Action */}
-          <div className="w-auto sm:w-36 flex items-center justify-end">
-            {session ? (
-              <div className="flex items-center gap-2 bg-slate-900/80 border border-slate-800 rounded-full px-2.5 py-1 text-xs">
-                <div className="w-5 h-5 rounded-full bg-gradient-to-br from-indigo-500 to-cyan-400 text-white flex items-center justify-center font-bold text-[10px] shadow-sm">
-                  {session.name.charAt(0).toUpperCase()}
-                </div>
-                <span className="text-slate-200 font-medium hidden md:inline truncate max-w-[80px]">
-                  {session.name}
-                </span>
-                <button
-                  onClick={handleLogout}
-                  title="Sign out"
-                  className="text-slate-400 hover:text-red-400 transition-colors p-1 rounded-full hover:bg-slate-800 cursor-pointer"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ) : null}
-          </div>
-        </div>
+          {/* Active Roadmap Switcher (only shown once a roadmap exists) */}
+          {activeEntry && (
+            <button
+              type="button"
+              onClick={() => setCurrentStep('dashboard')}
+              className={`px-3 py-1 rounded-full text-xs sm:text-[13px] font-medium transition-colors cursor-pointer ${
+                currentStep === 'dashboard'
+                  ? 'bg-[#2a2420] text-[#f5f1ec]'
+                  : 'text-[#b4aba2] hover:text-[#f5f1ec]'
+              }`}
+            >
+              Roadmap
+            </button>
+          )}
+
+          {/* Local Saved Roadmaps Drawer */}
+          <button
+            type="button"
+            onClick={() => setIsHistoryOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-[13px] font-medium text-[#b4aba2] hover:text-[#f5f1ec] transition-colors cursor-pointer"
+          >
+            <History className="w-3.5 h-3.5" />
+            <span>Saved</span>
+          </button>
+
+          {/* White Pill CTA (shown when viewing a roadmap) */}
+          {currentStep === 'dashboard' && (
+            <button
+              type="button"
+              onClick={handleReset}
+              className="btn-white-pill px-3.5 py-1 text-xs sm:text-[13px] cursor-pointer whitespace-nowrap"
+            >
+              New path
+            </button>
+          )}
+        </nav>
       </header>
 
       {/* Main Content Area */}
-      <div className="relative z-10 w-full">
-        {currentStep === 'auth' && (
-          <div className="w-full flex items-center justify-center min-h-[calc(100vh-80px)] py-4">
-            <AuthCard onAuthSuccess={handleAuthSuccess} />
-          </div>
-        )}
-
-        {currentStep !== 'auth' && (
-          <div className="w-full overflow-hidden">
+      <div className="relative z-10 w-full flex-1 flex flex-col">
+        {storageWarning && (
+          <div className="max-w-3xl mx-auto w-full px-4 pt-4">
             <div
-              className={`flex items-start w-[200%] transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                currentStep === 'dashboard' ? '-translate-x-1/2' : 'translate-x-0'
-              }`}
+              role="status"
+              className="flex items-center gap-2.5 text-xs text-[#e8c58b] bg-[rgba(224,161,83,0.10)] border border-[rgba(224,161,83,0.28)] rounded-2xl px-4 py-2.5"
             >
-              {/* Panel 1: Onboarding Wizard */}
-              <div
-                className={`w-1/2 flex-shrink-0 transition-opacity duration-500 ${
-                  currentStep === 'dashboard' ? 'opacity-0 pointer-events-none h-0 overflow-hidden' : 'opacity-100'
-                }`}
-              >
-                <GoalInput
-                  userName={session?.name || 'Alex'}
-                  learnerId={session?.learner_id}
-                  onComplete={handleOnboardingComplete}
-                />
-              </div>
-
-              {/* Panel 2: Roadmap Dashboard */}
-              <div
-                className={`w-1/2 flex-shrink-0 transition-opacity duration-700 ${
-                  currentStep === 'dashboard' ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none h-0 overflow-hidden'
-                }`}
-              >
-                {learnerData ? (
-                  <Dashboard
-                    key={`${learnerData.learner_id}_${learnerData.target_role_id}`}
-                    learnerData={learnerData}
-                    initialRoadmapData={activeRoadmapData}
-                    onReset={handleReset}
-                  />
-                ) : null}
-              </div>
+              <AlertTriangle className="w-4 h-4 shrink-0 text-[#e0a153]" />
+              <span>{storageWarning}</span>
             </div>
           </div>
         )}
+
+        <div className="w-full flex-1">
+          {currentStep === 'onboarding' ? (
+            <GoalInput onComplete={handleRoadmapGenerated} />
+          ) : activeEntry ? (
+            <Dashboard
+              key={activeEntry.id}
+              entry={activeEntry}
+              onStepsUpdated={handleStepsUpdated}
+              onRegenerated={handleRoadmapGenerated}
+              onReset={handleReset}
+            />
+          ) : null}
+        </div>
       </div>
 
-      {/* Slide-out History Drawer */}
+      {/* Minimal Footer */}
+      <footer className="relative z-10 border-t border-[rgba(255,242,232,0.06)] py-6 px-4 mt-auto">
+        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#8d837a]">
+          <span className="font-mono">
+            <span className="text-[#e07b53]">&lt;/</span>skillo
+            <span className="text-[#e07b53]">&gt;</span> · Stateless career roadmap engine
+          </span>
+          <span>Zero accounts · Saved in browser storage (session-only if unavailable)</span>
+        </div>
+      </footer>
+
+      {/* Browser-local Saved Roadmaps Drawer */}
       <HistoryDrawer
         isOpen={isHistoryOpen}
         onClose={() => setIsHistoryOpen(false)}
-        learnerId={session?.learner_id}
-        onSelectRoadmap={handleSelectHistoryRoadmap}
+        activeEntryId={activeEntry?.id || null}
+        onSelectEntry={handleSelectSavedEntry}
         onNewRoadmap={() => {
-          setActiveRoadmapData(null);
-          setLearnerData(null);
+          setStorageWarning(null);
           setCurrentStep('onboarding');
         }}
       />

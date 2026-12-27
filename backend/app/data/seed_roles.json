@@ -2,6 +2,8 @@
   {
     "role_id": "role_backend_developer",
     "name": "Backend Developer",
+    "aliases": ["backend", "back-end", "back end", "backend developer", "backend engineer"],
+    "keywords": ["server", "fastapi", "django", "flask", "database", "sql", "orm", "rest api", "microservices"],
     "description": "Designs, builds, and maintains server-side architecture, REST/FastAPI services, databases, authentication, and containerized deployments.",
     "required_skills": [
       "skill_python_advanced",
@@ -17,6 +19,8 @@
   {
     "role_id": "role_frontend_developer",
     "name": "Frontend Developer",
+    "aliases": ["frontend", "front-end", "front end", "frontend developer", "frontend engineer", "ui engineer"],
+    "keywords": ["ui", "ux", "ui/ux", "user interface", "user interfaces", "responsive", "react", "nextjs", "next.js", "css", "html", "javascript", "client-side"],
     "description": "Creates responsive, accessible, high-performance web user interfaces using modern JavaScript/TypeScript, React, Next.js, and CSS architectures.",
     "required_skills": [
       "skill_html",
@@ -32,6 +36,8 @@
   {
     "role_id": "role_fullstack_developer",
     "name": "Full Stack Developer",
+    "aliases": ["fullstack", "full stack", "full-stack", "full stack developer", "full stack engineer"],
+    "keywords": ["mern", "end to end", "end-to-end"],
     "description": "Builds end-to-end web applications combining robust backend services, scalable databases, and modern frontend user experiences.",
     "required_skills": [
       "skill_javascript",
@@ -49,6 +55,8 @@
   {
     "role_id": "role_devops_engineer",
     "name": "DevOps Engineer",
+    "aliases": ["devops", "sre", "site reliability engineer", "devops engineer"],
+    "keywords": ["cloud", "infrastructure", "kubernetes", "k8s", "docker", "ci/cd", "pipeline", "aws", "terraform"],
     "description": "Automates deployment pipelines, enterprise application deployment, production scaling, release automation, cloud infrastructure, container orchestration, monitoring, and ensures site reliability.",
     "required_skills": [
       "skill_linux",
@@ -63,6 +71,8 @@
   {
     "role_id": "role_ml_engineer",
     "name": "Machine Learning Engineer",
+    "aliases": ["ml engineer", "machine learning engineer", "ml", "machine learning"],
+    "keywords": ["deep learning", "predictive model", "data science", "pytorch", "tensorflow"],
     "description": "Develops, trains, and deploys predictive machine learning models, deep learning architectures, and scalable data pipelines.",
     "required_skills": [
       "skill_python_basics",
@@ -78,6 +88,8 @@
   {
     "role_id": "role_ai_engineer",
     "name": "AI Engineer",
+    "aliases": ["ai engineer", "ai", "artificial intelligence", "genai", "generative ai"],
+    "keywords": ["llm", "rag", "agents", "langchain", "prompt engineering"],
     "description": "Engineers intelligent AI solutions, generative AI applications, LLM agents, RAG systems, deep learning models, and scalable AI microservices.",
     "required_skills": [
       "skill_python_basics",

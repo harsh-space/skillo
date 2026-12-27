@@ -1,17 +1,17 @@
 'use client';
 
 import React, { useState } from 'react';
-import { 
-  CheckCircle2, 
-  HelpCircle, 
-  ExternalLink, 
-  BookOpen, 
-  Code2, 
-  Award, 
+import {
+  CheckCircle2,
+  HelpCircle,
+  ExternalLink,
+  BookOpen,
+  Code2,
+  Award,
   AlertTriangle,
   PlayCircle,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
 } from 'lucide-react';
 import { RoadmapStep } from '../lib/api';
 
@@ -28,7 +28,6 @@ export default function RoadmapTimeline({
   onExplainClick,
   onQuizClick,
 }: RoadmapTimelineProps) {
-  // State for expandable steps — all collapsed by default, user clicks to open
   const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>({});
 
   const toggleCollapse = (stepKey: string) => {
@@ -40,27 +39,29 @@ export default function RoadmapTimeline({
 
   if (!roadmap || roadmap.length === 0) {
     return (
-      <div className="glass-card rounded-2xl p-8 text-center text-slate-400">
-        No roadmap generated yet. Complete onboarding above to build your path.
+      <div className="glass-card rounded-[20px] p-10 text-center text-[#8d837a]">
+        No roadmap generated yet. Enter your goal above to build your path.
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-white">Your Personalized Learning Path</h2>
-          <p className="text-xs text-slate-400">
-            Topologically ordered DAG respecting prerequisite dependencies
+          <h2 className="font-serif text-3xl text-[#f5f1ec] tracking-[-0.01em]">
+            Your learning path
+          </h2>
+          <p className="text-xs text-[#8d837a] mt-0.5">
+            Ordered by prerequisite dependencies for {targetRole}
           </p>
         </div>
-        <span className="px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs font-semibold">
-          {roadmap.length} Milestones
+        <span className="px-3.5 py-1 rounded-full eyebrow-pill font-mono text-[11px]">
+          {roadmap.length} milestones
         </span>
       </div>
 
-      <div className="relative pl-6 sm:pl-8 space-y-6 before:content-[''] before:absolute before:left-3 sm:before:left-4 before:top-4 before:bottom-4 before:w-0.5 before:bg-gradient-to-b before:from-indigo-500 before:via-cyan-500 before:to-emerald-500">
+      <div className="relative pl-7 sm:pl-9 space-y-4 before:content-[''] before:absolute before:left-[13px] sm:before:left-[15px] before:top-4 before:bottom-4 before:w-px before:bg-gradient-to-b before:from-[#e07b53] before:via-[rgba(255,242,232,0.16)] before:to-[#6fb88a]">
         {roadmap.map((step, idx) => {
           const isCompleted = step.status === 'completed';
           const isInProgress = step.status === 'in_progress';
@@ -70,16 +71,16 @@ export default function RoadmapTimeline({
 
           return (
             <div key={stepKey} className="relative group flex items-start gap-3">
-              {/* Timeline Node Icon */}
+              {/* Timeline Node */}
               <div
-                className={`absolute -left-6 sm:-left-8 top-4 w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center border-2 transition-transform group-hover:scale-110 shadow-lg z-10 ${
+                className={`absolute -left-7 sm:-left-9 top-5 w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center border transition-transform group-hover:scale-105 z-10 ${
                   isCompleted
-                    ? 'bg-emerald-600 border-emerald-400 text-white shadow-emerald-600/30'
+                    ? 'bg-[#213327] border-[#6fb88a] text-[#6fb88a]'
                     : isRemedial
-                    ? 'bg-amber-600 border-amber-400 text-white shadow-amber-600/30 animate-pulse'
+                    ? 'bg-[#362417] border-[#e0a153] text-[#e0a153]'
                     : isInProgress
-                    ? 'bg-indigo-600 border-indigo-400 text-white shadow-indigo-600/30'
-                    : 'bg-slate-900 border-slate-700 text-slate-500'
+                    ? 'bg-[#e07b53] border-[#e07b53] text-[#12100e]'
+                    : 'bg-[#1a1613] border-[rgba(255,242,232,0.16)] text-[#8d837a]'
                 }`}
               >
                 {isCompleted ? (
@@ -89,102 +90,99 @@ export default function RoadmapTimeline({
                 ) : isInProgress ? (
                   <PlayCircle className="w-4 h-4" />
                 ) : (
-                  <span className="text-xs font-mono font-bold">{step.step}</span>
+                  <span className="text-[11px] font-mono font-semibold">
+                    {String(step.step).padStart(2, '0')}
+                  </span>
                 )}
               </div>
 
-              {/* Step Card */}
+              {/* Milestone Card */}
               <div
-                className={`flex-1 glass-card rounded-2xl p-5 border transition-all duration-300 ${
+                className={`flex-1 glass-card rounded-[20px] p-4 sm:p-5 transition-colors duration-200 ${
                   isRemedial
-                    ? 'border-amber-500/50 bg-amber-950/20 shadow-lg shadow-amber-950/20'
+                    ? 'border-[rgba(224,161,83,0.4)]'
                     : isInProgress
-                    ? 'border-indigo-500/50 bg-indigo-950/20 shadow-lg shadow-indigo-950/20 ring-1 ring-indigo-500/30'
+                    ? 'border-[rgba(224,123,83,0.42)]'
                     : isCompleted
-                    ? 'border-emerald-500/30 bg-emerald-950/10'
-                    : 'border-slate-800/80 bg-slate-900/60'
+                    ? 'border-[rgba(111,184,138,0.28)]'
+                    : 'hover:border-[rgba(255,242,232,0.18)]'
                 }`}
               >
-                {/* Collapsible Card Header */}
-                <div
-                  onClick={() => toggleCollapse(stepKey)}
-                  className="flex flex-wrap items-center justify-between gap-3 cursor-pointer select-none"
-                  title={isCollapsed ? "Click to expand details" : "Click to collapse details"}
-                >
-                  {/* Left Title & Collapse Chevron */}
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 shrink-0">
-                      Step {step.step}
+                {/* Header */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleCollapse(stepKey)}
+                    aria-expanded={!isCollapsed}
+                    aria-controls={`step-details-${stepKey}`}
+                    className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer rounded-lg py-0.5"
+                  >
+                    <span className="font-mono text-[11px] text-[#e07b53] shrink-0">
+                      {String(step.step).padStart(2, '0')} / {String(roadmap.length).padStart(2, '0')}
                     </span>
-                    <h3 className="text-base font-bold text-white group-hover:text-indigo-300 transition-colors truncate">
+                    <span className="text-[15px] sm:text-base font-medium text-[#f5f1ec] group-hover:text-white transition-colors truncate">
                       {step.skill_name}
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleCollapse(stepKey);
-                      }}
-                      className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition-transform duration-200 shrink-0"
-                      aria-label={isCollapsed ? "Expand block" : "Collapse block"}
-                    >
-                      {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
-                    </button>
-                  </div>
+                    </span>
+                    <span className="p-1 rounded-full text-[#8d837a] group-hover:text-[#f5f1ec] transition-colors shrink-0">
+                      {isCollapsed ? (
+                        <ChevronDown className="w-4 h-4" />
+                      ) : (
+                        <ChevronUp className="w-4 h-4" />
+                      )}
+                    </span>
+                  </button>
 
-                  {/* Top-Right Corner Actions: Status Badge + Test Quiz & Adaptive Signal */}
                   <div className="flex items-center gap-2 shrink-0">
-                    {/* Status Badge */}
                     {isRemedial && (
-                      <span className="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-500/30 text-amber-300 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[rgba(224,161,83,0.12)] border border-[rgba(224,161,83,0.3)] text-[#e0a153] text-[10px] font-medium uppercase tracking-wider inline-flex items-center gap-1">
                         <AlertTriangle className="w-3 h-3" />
-                        Remedial Refresher
+                        Remedial
                       </span>
                     )}
                     {isInProgress && (
-                      <span className="px-2.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-[10px] font-bold uppercase tracking-wider">
-                        In Progress
+                      <span className="px-2.5 py-0.5 rounded-full bg-[rgba(224,123,83,0.14)] border border-[rgba(224,123,83,0.35)] text-[#f2b59b] text-[10px] font-medium uppercase tracking-wider">
+                        Active
                       </span>
                     )}
                     {isCompleted && (
-                      <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold uppercase tracking-wider">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[rgba(111,184,138,0.12)] border border-[rgba(111,184,138,0.3)] text-[#a8ddb9] text-[10px] font-medium uppercase tracking-wider">
                         Mastered
                       </span>
                     )}
                     {step.status === 'not_started' && !isRemedial && (
-                      <span className="px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 text-[10px] font-medium">
-                        Upcoming
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#211d1a] text-[#8d837a] text-[10px] font-medium uppercase tracking-wider">
+                        {step.difficulty_stage || 'core'} · {step.estimated_hours || 4}h
                       </span>
                     )}
 
-                    {/* Test Quiz & Adaptive Signal (Moved to Top Right Corner) */}
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         onQuizClick(step);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gradient-to-r from-indigo-600/30 to-indigo-500/20 hover:from-indigo-600/50 hover:to-indigo-500/40 border border-indigo-500/40 text-indigo-200 hover:text-white text-xs font-semibold shadow-md shadow-indigo-600/10 transition-all cursor-pointer transform active:scale-95"
-                      title="Test Quiz & Adaptive Signal"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#241f1b] hover:bg-[#e07b53] border border-[rgba(255,242,232,0.12)] hover:border-[#e07b53] text-[#e8e2da] hover:text-[#12100e] text-xs font-medium transition-all cursor-pointer"
+                      title="Take quiz or mark progress"
                     >
-                      <Award className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                      <span className="hidden sm:inline">Test Quiz & Adaptive Signal</span>
-                      <span className="sm:hidden">Quiz</span>
+                      <Award className="w-3.5 h-3.5 shrink-0" />
+                      <span className="hidden sm:inline">Quiz</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Collapsible Content Area */}
+                {/* Expanded Details */}
                 {!isCollapsed && (
-                  <div className="mt-4 pt-3.5 border-t border-slate-800/60 space-y-4 animate-in fade-in duration-200">
-                    {/* Prerequisites Tags */}
+                  <div
+                    id={`step-details-${stepKey}`}
+                    className="mt-4 pt-4 border-t border-[rgba(255,242,232,0.07)] space-y-3.5"
+                  >
                     {step.prerequisites && step.prerequisites.length > 0 && (
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-[10px] text-slate-400 font-medium">Prerequisites:</span>
+                        <span className="text-[11px] text-[#8d837a] mr-1">Requires:</span>
                         {step.prerequisites.map((prereq, pIdx) => (
                           <span
                             key={pIdx}
-                            className="px-2 py-0.5 rounded bg-slate-800/80 border border-slate-700 text-slate-300 text-[10px]"
+                            className="px-2.5 py-0.5 rounded-full bg-[#1a1613] border border-[rgba(255,242,232,0.08)] text-[#cfc7bd] text-[11px]"
                           >
                             {prereq}
                           </span>
@@ -192,11 +190,10 @@ export default function RoadmapTimeline({
                       </div>
                     )}
 
-                    {/* Resource Card */}
                     {step.resource && (
-                      <div className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-3">
+                      <div className="p-3.5 rounded-2xl bg-[#14110f] border border-[rgba(255,242,232,0.08)] flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-400 shrink-0">
+                          <div className="w-9 h-9 rounded-full bg-[rgba(224,123,83,0.1)] border border-[rgba(224,123,83,0.2)] text-[#e07b53] flex items-center justify-center shrink-0">
                             {step.resource.type === 'project' ? (
                               <Code2 className="w-4 h-4" />
                             ) : (
@@ -204,22 +201,22 @@ export default function RoadmapTimeline({
                             )}
                           </div>
                           <div className="min-w-0">
-                            <span className="text-[10px] font-mono uppercase text-indigo-400 font-bold block">
+                            <span className="text-[10px] font-mono uppercase tracking-wider text-[#e07b53] block">
                               {step.resource.resource_status === 'unavailable' || !step.resource.url
-                                ? 'Resource Unavailable'
-                                : step.resource.type || 'Course'}
+                                ? 'Resource Pending'
+                                : `${step.resource.type || 'course'} · ${step.estimated_hours || 4}h`}
                             </span>
                             {step.resource.url && step.resource.resource_status !== 'unavailable' ? (
                               <a
                                 href={step.resource.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-xs font-semibold text-slate-200 hover:text-indigo-400 truncate block transition-colors"
+                                className="text-xs sm:text-[13px] font-medium text-[#f5f1ec] hover:text-[#e07b53] truncate block transition-colors"
                               >
                                 {step.resource.title}
                               </a>
                             ) : (
-                              <span className="text-xs font-semibold text-slate-400 truncate block">
+                              <span className="text-xs sm:text-[13px] font-medium text-[#8d837a] truncate block">
                                 {step.resource.title}
                               </span>
                             )}
@@ -231,8 +228,9 @@ export default function RoadmapTimeline({
                             href={step.resource.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="shrink-0 p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
-                            title="Open Resource"
+                            className="shrink-0 p-2 rounded-full bg-[#1f1b18] hover:bg-[#e07b53] text-[#cfc7bd] hover:text-[#12100e] transition-colors"
+                            title="Open resource"
+                            aria-label="Open resource"
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
                           </a>
@@ -243,16 +241,16 @@ export default function RoadmapTimeline({
                 )}
               </div>
 
-              {/* Outside Right Action: Simple '?' Icon Button for Explainable AI */}
+              {/* Explainability '?' Trigger */}
               <div className="flex items-center self-center shrink-0">
                 <button
                   type="button"
                   onClick={() => onExplainClick(step)}
                   title="Why this recommendation?"
                   aria-label="Why this recommendation?"
-                  className="w-9 h-9 rounded-full bg-slate-900/90 hover:bg-indigo-600/30 text-indigo-400 hover:text-indigo-200 border border-indigo-500/40 hover:border-indigo-400 flex items-center justify-center transition-all shadow-md shadow-slate-950/40 cursor-pointer hover:scale-110 active:scale-95 group/btn"
+                  className="w-9 h-9 rounded-full bg-[#1a1613] hover:bg-[rgba(224,123,83,0.16)] text-[#b4aba2] hover:text-[#e07b53] border border-[rgba(255,242,232,0.12)] hover:border-[rgba(224,123,83,0.45)] flex items-center justify-center transition-all cursor-pointer"
                 >
-                  <HelpCircle className="w-5 h-5 transition-transform group-hover/btn:rotate-12" />
+                  <HelpCircle className="w-4 h-4" />
                 </button>
               </div>
             </div>

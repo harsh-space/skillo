@@ -1,13 +1,15 @@
-from typing import Optional
-from fastapi import APIRouter, Header
-from app.models.schemas import ExplanationResponse
+from fastapi import APIRouter
+from app.models.schemas import ExplainRequest, ExplanationResponse
 from app.services.xai import explain_step
-from app.api.auth import verify_learner_ownership
 
 router = APIRouter(prefix="/explain", tags=["Explainability"])
 
 
-@router.get("/{learner_id}/{step_id}", response_model=ExplanationResponse)
-async def get_step_explanation(learner_id: str, step_id: str, authorization: Optional[str] = Header(None)):
-    verify_learner_ownership(learner_id, authorization)
-    return await explain_step(learner_id, step_id)
+@router.post("", response_model=ExplanationResponse)
+async def get_step_explanation(req: ExplainRequest):
+    """Stateless on-demand explanation (optional Gemini synthesis with deterministic fallback)."""
+    return await explain_step(
+        step=req.step,
+        target_role=req.target_role,
+        all_steps=req.all_steps or [req.step],
+    )

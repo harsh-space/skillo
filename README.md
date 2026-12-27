@@ -1,8 +1,8 @@
-# Skillo  ![Hackathon Project](https://img.shields.io/badge/type-Hackathon%20Project-orange) 
+# Skillo  ![Release](https://img.shields.io/badge/release-v3.0.1-indigo) ![Architecture](https://img.shields.io/badge/architecture-stateless%20%2B%20localStorage-emerald)
 
-## An intelligent career learning assistant that maps your current skills, generates ordered prerequisite roadmaps, and adapts in real time based on your progress
+## A stateless, privacy-first career learning assistant that maps your skills, generates ordered prerequisite roadmaps, and adapts in real time — zero accounts required
 
-> Static learning roadmaps only show you a fixed list of topics. Skillo identifies what you already know, pinpoints what you are missing, arranges your learning path in strict prerequisite order, and dynamically updates your roadmap when you take quizzes.
+> Static learning roadmaps show everyone the same fixed checklist. Skillo reads your natural-language goal, identifies what you already know vs. what you are missing, orders every step by prerequisite dependencies with estimated study hours and difficulty stages, and adapts instantly to quiz scores. All roadmaps are saved **locally in your browser** — no login, no Firebase, no server-side user data.
 
 > [!IMPORTANT]
 > **Live Web App & Interactive Demo**: [skillo-frontend-amber.vercel.app](https://skillo-frontend-amber.vercel.app/)
@@ -11,50 +11,37 @@
 
 ## What Is Skillo?
 
-When learning to become a software engineer or switching careers, it is easy to get overwhelmed by thousands of courses and tutorials without knowing where to begin or what to study first. Generic roadmaps assume everyone starts from scratch, forcing experienced learners to repeat familiar concepts while leaving beginners stuck on advanced topics without foundational prerequisites.
+When learning software engineering or switching into AI/ML or DevOps, generic roadmaps force experienced learners to repeat familiar concepts while leaving beginners stuck on advanced topics without prerequisites.
 
-**Skillo** solves this by acting as a smart, personalized career learning guide. You tell it your current skills and type your career goal in natural language (for example: *"I know HTML, CSS, and basic Python and want to become a backend developer with databases and APIs"*), and the system:
+**Skillo v3** solves this in a single streamlined workspace — just describe your goal, pick your current skills, and generate your roadmap:
 
-1. **Understands Your Goal** — Reads your unformatted sentence and identifies your target career role using semantic similarity and keyword analysis.
-2. **Finds Your Exact Skill Gaps** — Compares what you already know against the target role's requirements, distinguishing skill depth (such as basic vs advanced levels) so mastered skills are acknowledged and missing ones are highlighted.
-3. **Builds an Ordered Learning Path** — Uses a prerequisite dependency graph (Directed Acyclic Graph) to sequence topics so you always learn foundations before advanced concepts.
-4. **Explains Every Step (Explainable AI)** — Provides plain-language explanations for each milestone, explaining what previous skills it builds on and what future topics it unlocks.
-5. **Adapts to Quiz Performance in Real Time** — Evaluates your understanding after each module and dynamically modifies your active roadmap:
-   - **Score < 50%**: Automatically injects a targeted refresher lesson immediately after the current step.
-   - **Score ≥ 90%**: Marks downstream dependent topics as skippable to accelerate your learning.
-   - **Score 50% – 89%**: Marks the step as completed and smoothly advances your progress.
-6. **Manages Multiple Career Roadmaps** — Lets you explore different career trajectories, switch between past roadmaps with a history drawer, or delete roadmaps with live synchronization.
+1. **Understands Your Goal (with Ambiguity & Out-of-Scope Handling)** — Maps free-text goals to supported roles using cached `all-MiniLM-L6-v2` embeddings (`fastembed` / `sentence-transformers`) with TF-IDF fallback. When a goal spans multiple roles, Skillo presents clickable role choices; when a goal is unsupported or nonsensical, it responds cleanly instead of guessing.
+2. **Finds Your Exact Skill Gaps** — Runs a hybrid matcher combining exact/alias rules, curated competency-transfer partial matching, and dense semantic similarity. Basic vs. advanced distinctions (e.g. `Python (basic)` vs. `Python (advanced)`) are strictly preserved.
+3. **Builds a Staged, Time-Estimated DAG Roadmap** — Uses NetworkX topological sort with prerequisite closure to guarantee zero cycles and strict dependency order, annotating each milestone with a `difficulty_stage` (`foundations`, `core`, `advanced`, `remedial`) and `estimated_hours`.
+4. **Ranks Verified Catalog Resources** — Uses a constrained multi-factor ranker with cached dense embeddings (`use_dense=True`) and explicit catalog difficulty/hours metadata. Never fabricates external URLs.
+5. **Explains Every Step (Explainable AI)** — Attaches fast deterministic DAG-grounded rationales on `/recommend`, with optional schema-validated Gemini synthesis on `POST /explain`.
+6. **Adapts to Quiz Performance in Real Time** — Evaluates quiz feedback statelessly:
+   - **Score < 50%**: Inserts a verified remedial refresher step (or marks `resource_status="unavailable"` if none exists in catalog — never invents a URL).
+   - **Score ≥ 90%**: Marks the step complete and flags downstream dependents as fast-track candidates.
+   - **Score 50% – 89%**: Marks the step completed and advances your path.
+7. **Browser-Local Saved Roadmaps** — Keeps up to 30 recent roadmaps (plus progress and quiz updates) privately in your browser's `localStorage` via the **Saved Paths** drawer.
 
 ---
 
-## Why It Matters: The Problem vs The Solution
+## Why v3 Moved to Stateless + `localStorage`
 
-| The Traditional Problem | How Skillo Solves It |
+| Earlier Approach (v1.x–v2) | Skillo v3 Architecture |
 |---|---|
-| **Keyword search overload**: Searching online returns isolated tools without explaining what prerequisites you need first. | **Prerequisite Graph Engine**: Automatically discovers unstated foundational requirements (e.g. Linux CLI before Docker) and places them in logical order. |
-| **One-size-fits-all roadmaps**: Generic roadmaps ignore what you already know, wasting your time on mastered topics. | **Skill Gap Analysis**: Compares your stated background against target requirements and creates a custom curriculum containing only your actual gaps. |
-| **Black-box course recommendations**: Platforms recommend courses without explaining why a topic is placed at a specific point. | **Grounded Mentor Explanations**: Inspects the dependency graph to provide transparent explanations of why each step is recommended and what it unlocks. |
-| **Rigid, non-adaptive curricula**: If you fail a quiz, traditional platforms mark it failed without helping you fix the underlying gap. | **Real-Time Adaptive Feedback**: Dynamically injects targeted refresher modules or fast-tracks steps based on your live assessment scores. |
-
----
-
-## Key Features
-
-- **Natural Language Career Goal Input** — Express your goals in plain sentences. No rigid drop-downs or predefined forms required.
-- **Semantic Skill Gap Detection** — Accurately identifies missing competencies while recognizing what you have already mastered.
-- **Graph-Based Prerequisite Ordering** — Built on Directed Acyclic Graph (DAG) algorithms to guarantee dependency-respecting learning sequences with zero circular loops.
-- **Fact-Grounded Explanations** — Transparent "Why this recommendation?" rationales synthesized directly from graph dependency relationships.
-- **Interactive Quizzes with Live Adaptation** — Test your knowledge on each milestone and watch the roadmap update its structure immediately.
-- **Multi-Roadmap History Drawer** — Easily browse, activate, or remove your previous learning paths from a sliding sidebar.
-- **Secure Authentication & Profiles** — User accounts with password hashing, persistent learner sessions, and ownership verification.
-- **Dual-Tier Data Storage** — Works out-of-the-box with Google Cloud Firestore or seamless zero-config local storage when offline.
-- **Modern Glassmorphic UI** — Fast, responsive Next.js interface with progress tracking, visual timelines, and interactive flyouts.
+| Required signup/login + Firebase Firestore | **Zero accounts, zero Firebase** — opens straight to goal & skills input |
+| Server-side learner profiles & auth rules | **Stateless FastAPI engine** with read-only in-memory `seed_*.json` taxonomy |
+| DB-backed roadmap history | **Browser-local `localStorage` persistence** (`skillo_v3_roadmaps`) with **Saved Paths** drawer |
+| Secret & credential management overhead | **No database credentials required** — simpler, faster, privacy-first deployment |
 
 ---
 
 ## Supported Career Roles
 
-Skillo comes pre-loaded with curated competencies across 6 primary engineering tracks:
+Skillo includes curated competencies across 6 engineering tracks:
 
 | Career Track | Core Focus & Covered Competencies |
 |---|---|
@@ -65,7 +52,7 @@ Skillo comes pre-loaded with curated competencies across 6 primary engineering t
 | **AI Engineer** | Python, ML & Deep Learning, LLMs & Prompt Engineering, Vector Databases & RAG |
 | **DevOps Engineer** | Linux CLI, Git & GitHub, Docker, Kubernetes, CI/CD Pipelines, Cloud Infrastructure |
 
-*The underlying taxonomy includes **36 skills**, **6 roles**, **29 prerequisite dependency relationships**, and **49 curated learning resources**.*
+*Curated taxonomy: **36 skills**, **6 roles**, **29 prerequisite edges**, and **49 verified learning resources** (each with explicit `difficulty` and `estimated_hours`).*
 
 ---
 
@@ -77,27 +64,31 @@ Skillo comes pre-loaded with curated competencies across 6 primary engineering t
   <em>Figure 1: Core AI pipeline and processing flow</em>
 </p>
 
-1. **Goal Parsing**: Converts free-text sentences into structured roles by calculating character-level n-gram term frequency and cosine similarity against role descriptions and aliases.
-2. **Gap Analysis**: Compares the learner's existing skills against the role's required skills using sublinear TF-IDF vectors, ensuring basic and advanced skills are distinguished accurately.
-3. **Graph Generation**: Constructs a directed dependency graph, finds all direct and indirect prerequisites, and applies topological sorting so that every skill appears after its dependencies.
-4. **Explainable AI (XAI)**: Examines upstream dependencies and downstream milestones in the graph to generate concise, trustworthy explanations for every step.
-5. **Adaptive Feedback Loop**: When a learner takes a quiz, the feedback service processes the score and dynamically mutates the roadmap in memory and database storage.
+1. **Goal Parsing (`goal_parser.py`)**: Extracts the target goal clause and scores it against cached role embeddings (`all-MiniLM-L6-v2`). Returns `status` (`matched` | `ambiguous` | `out_of_scope`) plus top `candidate_roles` using empirically calibrated thresholds (`DENSE_CONFIDENCE_THRESHOLD = 0.21`, `DENSE_AMBIGUITY_MARGIN = 0.06`).
+2. **Hybrid Skill-Gap Analysis (`gap_analysis.py`)**: Evaluates exact/alias matches → curated competency-transfer partial matches (`related_skill`) → dense cosine similarity (`≥ 0.78`) → calibrated partial band (`0.48–0.77`), with TF-IDF fallback.
+3. **Graph Generation & Ranking (`path_generator.py`, `resource_ranker.py`)**: Builds the NetworkX prerequisite DAG, computes prerequisite closure and topological ordering, ranks verified catalog resources with dense embeddings + explicit metadata, and assigns `difficulty_stage` and `estimated_hours`.
+4. **Explainable AI (`xai.py`)**: Generates fast deterministic DAG-grounded explanations on `POST /recommend`; supports optional Gemini synthesis on `POST /explain` guarded by Pydantic schema + graph-fact validation (rejects malformed outputs and unapproved prerequisite/downstream references in tested adversarial cases).
+5. **Stateless Adaptive Feedback (`feedback.py`)**: Mutates the caller's roadmap steps deterministically and returns the updated trajectory for the frontend to save in `localStorage`.
 
 ---
 
 ## System Architecture
 
-The application is structured into two decoupled tiers:
-
-### 1. Backend Service (FastAPI & Python)
-- **API Endpoints**: RESTful routes for authentication, profile management, goal parsing, recommendations, explanations, quizzes, and roadmap history.
-- **Graph & Gap Engine**: NetworkX DAG dependency solver and scikit-learn vector matching.
-- **Persistence Layer**: Unified database client supporting Google Cloud Firestore and local JSON file storage.
+### 1. Backend Service (Stateless FastAPI & Python)
+- **API Endpoints** (`/api/v1`):
+  - `GET /taxonomy` — Read-only skills, roles, and prerequisite edges
+  - `POST /goal` — Free-text goal classification (`matched` / `ambiguous` / `out_of_scope`)
+  - `POST /recommend` — Stateless roadmap generation with gap analysis, stages, hours, and template explanations
+  - `POST /feedback` — Stateless adaptive feedback over submitted roadmap steps
+  - `POST /explain` — On-demand explanation (optional Gemini with deterministic fallback)
+  - `GET /health` — Dependency-aware readiness (`taxonomy_loaded`, counts, `embedding_backend`)
+- **Read-Only Store**: In-memory `TaxonomyStore` loaded from `backend/app/data/seed_*.json`. No Firestore or external database.
 
 ### 2. Frontend Application (Next.js & React)
-- **Onboarding Wizard**: Step-by-step goal entry and interactive skill selector.
-- **Dashboard & Timeline**: Real-time progress indicators, milestone accordion cards, and collapsible flyouts for gap breakdown and mastered skills.
-- **Contextual Side Panels**: Non-intrusive explanation card and sliding multi-roadmap history drawer.
+- **Single-Screen Workspace**: Opens straight to the goal text + skill selector flow (no login gate).
+- **Interactive Disambiguation**: Displays clickable role-choice buttons when a goal is ambiguous, and clear guidance when out-of-scope.
+- **Browser-Local Storage (`frontend/lib/localStorage.ts`)**: Saves active roadmap, quiz updates, and up to 30 recent paths locally under `skillo_v3_roadmaps`.
+- **Saved Paths Drawer (`HistoryDrawer.tsx`)**: Switch between or delete locally stored roadmaps with zero backend calls.
 
 ### Architecture & Telemetry Flow
 
@@ -109,15 +100,13 @@ The application is structured into two decoupled tiers:
 
 ---
 
-## Step-by-Step Installation & Setup
+## Installation & Setup
 
 ### Prerequisites
 - **Python 3.10+** (Python 3.11+ recommended)
-- **Node.js 18+** and **npm**
+- **Node.js 24** (pinned in `.nvmrc`) and **npm**
 
----
-
-### Method 1: Local Development Setup
+### Local Development Setup
 
 #### 1. Clone the Repository
 ```bash
@@ -125,48 +114,36 @@ git clone https://github.com/harsh-space/skillo.git
 cd skillo
 ```
 
-#### 2. Configure and Start Backend
+#### 2. Start Backend (Zero Database Setup Required)
 ```bash
-# Create and activate a virtual environment
 python -m venv venv
 
-# On Windows (PowerShell):
+# Windows (PowerShell):
 venv\Scripts\activate
-# On macOS / Linux:
+# macOS / Linux:
 source venv/bin/activate
 
-# Install Python dependencies
 pip install -r backend/requirements.txt
 
-# (Optional) Set up cloud credentials in .env:
-# GOOGLE_APPLICATION_CREDENTIALS=backend/firebase-key.json
-# GEMINI_API_KEY=your_gemini_api_key_here
+# (Optional) copy .env.example to .env and add GEMINI_API_KEY for /explain synthesis
+# Run tests & pipeline verification:
+pytest backend/tests/test_v3_stateless.py -v
+python evaluation/experiments/verify_v3_pipeline.py
 
-# Seed initial taxonomy data (into Firestore or local JSON)
-python scripts/seed_db.py
-
-# Run backend automated tests
-pytest backend/tests/test_backend.py -v
-
-# Start FastAPI backend server
+# Start FastAPI server:
 python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
-The backend server runs at `http://127.0.0.1:8000`. Interactive OpenAPI documentation is available at `http://127.0.0.1:8000/docs`.
+API docs are available at `http://127.0.0.1:8000/docs`.
 
-#### 3. Configure and Start Frontend
-In a separate terminal window:
+#### 3. Start Frontend
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000) in your web browser.
+Open [http://localhost:3000](http://localhost:3000).
 
----
-
-### Method 2: Docker Container
-
-You can run the entire backend in a standalone Docker container:
+### Docker Container
 ```bash
 docker build -t skillo-ai .
 docker run -p 8000:8000 skillo-ai
@@ -174,24 +151,32 @@ docker run -p 8000:8000 skillo-ai
 
 ---
 
-## Step-by-Step Validation Walkthrough
+## Verified Benchmark Results (v3.0.1)
 
-To experience the core features and adaptive feedback loop:
+Recorded in [`evaluation/results/v3_baseline_results.json`](evaluation/results/v3_baseline_results.json) with full provenance (git SHA, full SHA-256 dataset & taxonomy hashes, embedding backend, thresholds, and timestamp):
 
-1. **Sign Up / Log In**: Create an account or log in on the start screen.
-2. **Select Initial Skills**: Choose `HTML`, `CSS`, and `Python (basic)` in the onboarding skill picker.
-3. **Enter Career Goal**: Type *"I want to become a backend developer"* and submit.
-4. **Inspect Generated Roadmap**: Skillo extracts the `Backend Developer` role and orders your missing competencies in prerequisite order:
-   `Python (advanced) → SQL & Relational Databases → REST APIs → Git & GitHub → Authentication & JWT → Docker & Containers`
-5. **View Step Explanation**: Click **"Why this recommendation?"** on the `REST APIs` step:
-   > *"Building on your Python (advanced) and SQL foundations, mastering REST APIs enables you to expose backend data services required for your Backend Developer goal. This unlocks subsequent modules in Authentication & JWT and containerized deployment with Docker."*
-6. **Trigger Adaptive Remedial Lesson**:
-   - Open the quiz on Step 1 (`Python (advanced)`).
-   - Select **Score 40% (Fail)** and submit.
-   - A targeted **Remedial Refresher** module is dynamically inserted immediately after Step 1.
-7. **Test Roadmap History & Deletion**:
-   - Open the **History** drawer from the top bar to see your active and past roadmaps.
-   - Delete a roadmap to confirm it is cleanly removed from both local state and database records.
+<div align="center">
+
+| Metric | v1.1 (TF-IDF) | v2 (MiniLM) | v3.0.1 (Stateless + Calibrated) | Gate | Status |
+| :--- | ---: | ---: | ---: | ---: | :---: |
+| Goal Accuracy (supported, 30 queries) | 76.7% (23/30) | 93.3% (28/30) | **90.0% (27/30)** | ≥ 90.0% | PASS |
+| Goal Macro F1 | 0.774 | 0.924 | **0.921** | ≥ 0.900 | PASS |
+| Ambiguous Goal Detection (4 queries) | — | Not measured | **3/4 detected** | ≥ 50% | PASS |
+| Out-of-Scope Rejection (6 queries) | — | Not measured | **4/6 rejected** | ≥ 50% | PASS |
+| Held-Out Goal Split (8 sup / 2 OOS, small sample) | — | — | **7/8 (87.5%) / 2/2** | ≥ 75% / ≥ 50% | PASS |
+| Skill Gap Binary Precision / Recall / F1 | 1.000 / 0.900 / 0.947 | 1.000 / 1.000 / 1.000 | **1.000 / 1.000 / 1.000** | ≥ 0.950 | PASS |
+| Partial-Match Detection (10 pairs) | — | 5/10 (50%) | **8/10 (80%)** | Measured | PASS |
+| Resource Ranking MRR@3 / P@1 (8 queries) | — | Not measured | **0.875 / 0.750** | MRR@3 ≥ 0.85 | PASS |
+| Roadmap DAG Validity & Violations | 0 | 0 | **DAG=True, 0 violations** | 0 | PASS |
+| Invalid Catalog Resource URLs | 0 | 0 | **0** | 0 | PASS |
+| Stages & Estimated Hours Coverage | — | Missing | **100% present** | 100% | PASS |
+| Adversarial XAI Struct Guard | — | Not measured | **4/4 rejected** | Tested payloads | PASS |
+
+</div>
+
+> **Operating modes:** Skillo runs in **dense mode** (`fastembed` ONNX in Docker or `sentence-transformers` locally) as its primary release configuration (`status: "healthy"` on `/health`). When no dense model is available, it degrades cleanly to **TF-IDF fallback mode** (`status: "degraded"`), which preserves explicit `ambiguous` / `out_of_scope` handling but has lower accuracy on paraphrased or cross-disciplinary goals. Scores from dense, TF-IDF, and token fallback modes are not directly comparable.
+
+> **Honest note on scope:** Goal benchmarks contain 40 total cases (30 supported, 4 ambiguous, 6 out-of-scope) plus a separate 10-case held-out split (`goal_holdout_benchmark.json`); skill-gap binary F1 is measured on 14 labeled pairs plus 10 partial-match pairs; resource MRR@3 is measured on 8 curated relevance queries. See [`docs/adr/`](docs/adr/) and [`docs/version-history.md`](docs/version-history.md).
 
 ---
 
@@ -201,83 +186,21 @@ To experience the core features and adaptive feedback loop:
 .
 ├── backend/
 │   ├── app/
-│   │   ├── api/          # FastAPI routes (auth, profile, goal, recommend, feedback, explain, taxonomy)
-│   │   ├── services/     # Core logic (db, goal_parser, gap_analysis, path_generator, xai, feedback)
-│   │   ├── models/       # Pydantic data schemas and response models
-│   │   ├── data/         # Seed taxonomy datasets and local storage fallback
-│   │   └── main.py       # FastAPI application entry point and middleware
-│   ├── tests/            # Automated test suite (pytest)
-│   └── requirements.txt  # Python package specifications
+│   │   ├── api/          # Stateless FastAPI routes (goal, recommend, feedback, explain, taxonomy)
+│   │   ├── services/     # Read-only TaxonomyStore, embedding_service, goal_parser, gap_analysis, resource_ranker, path_generator, feedback, xai
+│   │   ├── models/       # Pydantic v3 schemas (CandidateRole, difficulty_stage, estimated_hours)
+│   │   ├── data/         # Curated seed_*.json taxonomy & resources (explicit difficulty + hours)
+│   │   └── main.py       # FastAPI v3.0.0 entry point & dependency-aware /health
+│   ├── tests/            # pytest suite (test_v3_stateless.py)
+│   └── requirements.txt  # Minimal stateless Python dependencies (no firebase-admin, no bcrypt)
 ├── frontend/
-│   ├── app/              # Next.js App Router (pages, layout, global styles)
-│   ├── components/       # React UI components (GoalInput, Dashboard, RoadmapTimeline, QuizModal, HistoryDrawer)
-│   ├── lib/              # API client and TypeScript interface definitions
-│   └── package.json      # Node.js dependencies and scripts
-├── docs/                 # System architecture diagrams and reference documentation
-├── scripts/
-│   └── seed_db.py        # Database seeding utility
+│   ├── app/              # Next.js App Router (single-screen workspace)
+│   ├── components/       # GoalInput, Dashboard, RoadmapTimeline, QuizModal, XaiDrawer, HistoryDrawer
+│   ├── lib/              # api.ts (stateless client) + localStorage.ts (browser-local persistence)
+│   └── package.json      # Node.js dependencies
+├── evaluation/           # Datasets, verify_v3_pipeline.py, and JSON results with provenance
+├── docs/                 # Diagrams, v1.1 snapshot, v2 planning, and ADRs 0001–0004
 ├── Dockerfile            # Production container configuration
+├── CHANGELOG.md          # Release history (v1.0 → v1.1 → v2 → v3.0.0)
 └── README.md             # Project documentation
 ```
-
----
-
-## Current Scope & Phase 2 Roadmap
-
-### Phase 1 — What Is Live (Completed)
-
-The current deployed version establishes the full end-to-end product foundation:
-
-- **Curated Engineering Taxonomy**: 6 core tracks (Frontend, Backend, Full Stack, ML, AI, DevOps) with 36 skills, 29 prerequisite edges, and 49 curated learning resources.
-- **Semantic Goal Classification**: Character n-gram TF-IDF vectorization with alias boosts maps natural-language goals to target roles with sub-5ms latency. Gemini Flash / OpenAI are available as fallback classifiers for edge cases.
-- **Skill Gap Detection**: Cosine similarity against skill embeddings distinguishes mastered, partial, and missing competencies including depth differentiation (e.g. basic vs advanced Python).
-- **Graph-Based Prerequisite Ordering**: NetworkX Directed Acyclic Graph topological sort guarantees zero cyclic dependencies across all 6 role roadmaps.
-- **Fact-Grounded Explainable AI**: Every roadmap step includes a dependency-grounded rationale synthesized from graph relationships.
-- **Real-Time Adaptive Feedback Loop**: Quiz scores dynamically inject remedial refreshers (score < 50%) or fast-track downstream steps (score ≥ 90%).
-- **Multi-Roadmap History with Deletion**: Learners can manage multiple roadmap histories with persistent storage.
-
-**Phase 1 Baseline Metrics** (v1.1 release gate, from `evaluation/results/v1.1_baseline_results.json`):
-
-<div align="center">
-
-| Metric | Result |
-| :--- | :--- |
-| Goal Classification Accuracy | 76.7% (23/30 test cases) |
-| Goal Classification Macro F1 | 0.774 |
-| Goal Classification Latency (P50 / P95) | 9.7 ms / 18.5 ms |
-| Skill Gap Precision / Recall / F1 (14 binary pairs) | 1.000 / 0.900 / 0.947 |
-| Roadmap DAG Invariant Violations | 0 (across all 6 roles) |
-| Roadmap Generation Latency (P50) | 36.3 ms |
-
-</div>
-
-
----
-
-### Phase 2 — v2.0 Core Upgrades (Implemented)
-
-Phase 2 upgrades the algorithmic intelligence of the system while maintaining zero-hallucination guarantees, strict roadmap safety, and full offline TF-IDF fallback. Full technical specifications are in [`docs/v2-planning/`](docs/v2-planning/) and ADRs are in [`docs/adr/`](docs/adr/).
-
-1. **Dense Semantic Goal Classifier** (`backend/app/services/embedding_service.py`, `goal_parser.py`) — Uses cached local `sentence-transformers` (`all-MiniLM-L6-v2`) embeddings with confidence and ambiguity detection (`is_ambiguous`, `confidence`, `model_used`), falling back to TF-IDF if unavailable.
-2. **3-Tier Hybrid Skill Gap Matcher** (`backend/app/services/gap_analysis.py`) — Tier 1 Exact/Alias (`kubernetes`, `k8s`, `postgres`, etc.) → Tier 2 Dense Cosine (`≥ 0.78`) → Tier 3 Calibrated Partial Match (`0.48–0.77`, flagged `is_partial_match=True` without auto-passing level gaps like `Python (basic)` vs `Python (advanced)`).
-3. **Constrained Multi-Factor Resource Ranker** (`backend/app/services/resource_ranker.py`) — Ranks verified seed catalog entries by relevance, difficulty alignment, type/quality weight, and format preference (100% valid catalog URLs).
-4. **Grounded AI Boundary** — The prerequisite graph, skill node ordering, and resource assignments remain strictly deterministic; LLMs are never in the critical recommendation path.
-
-**v1.1 → v2.0 Benchmark Comparison** (from `evaluation/results/v1.1_baseline_results.json` and `evaluation/results/v2_baseline_results.json`):
-
-<div align="center">
-
-| Metric | v1.1 (TF-IDF) | v2.0 (MiniLM + Hybrid) | Gate | Status |
-| :--- | ---: | ---: | ---: | :---: |
-| Goal Classification Accuracy | 76.7% (23/30) | **93.3% (28/30)** | ≥ 90.0% | PASS |
-| Goal Classification Macro F1 | 0.774 | **0.924** | ≥ 0.900 | PASS |
-| Goal Classification Latency (P50 / P95) | 9.7 ms / 18.5 ms | **9.13 ms / 11.97 ms** | < 25 / < 50 ms | PASS |
-| Skill Gap Precision / Recall / F1 (14 binary pairs) | 1.000 / 0.900 / 0.947 | **1.000 / 1.000 / 1.000** | ≥ 0.950 | PASS |
-| Partial-Match Detection (10 adjacent pairs) | N/A | **5/10 flagged** | Calibrated tier | PASS |
-| Roadmap DAG Invariant Violations | 0 | **0** | 0 | PASS |
-| Invalid Catalog Resource URLs | 0 | **0** (100% valid) | 0 | PASS |
-| Roadmap Generation Latency (P50) | 36.3 ms | **11.29 ms** | < 20 ms | PASS |
-
-</div>
-
-See [`docs/v2-planning/success-criteria.md`](docs/v2-planning/success-criteria.md) for the full quantitative gate checklist.
