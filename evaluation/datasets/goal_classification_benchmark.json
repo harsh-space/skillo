@@ -250,5 +250,77 @@
     "expected_role": "low_confidence",
     "type": "nonsensical",
     "note": "Random keyboard characters"
+  },
+  {
+    "query": "I want to build scalable REST APIs and microservices using FastAPI and SQL",
+    "expected_role_id": "role_backend_developer",
+    "expected_role": "Backend Developer",
+    "type": "clear"
+  },
+  {
+    "query": "I want to design server authentication with JWT and ORM database models",
+    "expected_role_id": "role_backend_developer",
+    "expected_role": "Backend Developer",
+    "type": "clear"
+  },
+  {
+    "query": "I want to craft interactive web UIs with TypeScript, React hooks, and Tailwind CSS",
+    "expected_role_id": "role_frontend_developer",
+    "expected_role": "Frontend Developer",
+    "type": "clear"
+  },
+  {
+    "query": "I want to build Next.js frontend apps with responsive layouts and accessibility",
+    "expected_role_id": "role_frontend_developer",
+    "expected_role": "Frontend Developer",
+    "type": "clear"
+  },
+  {
+    "query": "I want to build end-to-end web products using React on the frontend and Node.js backend",
+    "expected_role_id": "role_fullstack_developer",
+    "expected_role": "Full Stack Developer",
+    "type": "clear"
+  },
+  {
+    "query": "I want to ship full stack TypeScript apps with Next.js, APIs, and databases",
+    "expected_role_id": "role_fullstack_developer",
+    "expected_role": "Full Stack Developer",
+    "type": "clear"
+  },
+  {
+    "query": "I want to automate CI/CD pipelines, monitoring, and Kubernetes clusters in the cloud",
+    "expected_role_id": "role_devops_engineer",
+    "expected_role": "DevOps Engineer",
+    "type": "clear"
+  },
+  {
+    "query": "I want to become a site reliability engineer working with Linux, Docker, and cloud ops",
+    "expected_role_id": "role_devops_engineer",
+    "expected_role": "DevOps Engineer",
+    "type": "clear"
+  },
+  {
+    "query": "I want to train deep learning models in PyTorch and evaluate predictive ML pipelines",
+    "expected_role_id": "role_ml_engineer",
+    "expected_role": "Machine Learning Engineer",
+    "type": "clear"
+  },
+  {
+    "query": "I want to become an AI engineer deploying RAG chatbots and vector database pipelines",
+    "expected_role_id": "role_ai_engineer",
+    "expected_role": "AI Engineer",
+    "type": "clear"
+  },
+  {
+    "query": "I want to become a professional graphic designer for print magazines",
+    "expected_role_id": null,
+    "expected_role": "out_of_scope",
+    "type": "out_of_scope"
+  },
+  {
+    "query": "I want to learn accounting and corporate tax auditing",
+    "expected_role_id": null,
+    "expected_role": "out_of_scope",
+    "type": "out_of_scope"
   }
 ]
