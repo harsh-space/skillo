@@ -16,8 +16,10 @@ jobs:
           python-version: "3.11"
       - name: Install backend dependencies
         run: pip install -r backend/requirements.txt
-      - name: Pre-download FastEmbed ONNX model
-        run: python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='sentence-transformers/all-MiniLM-L6-v2')"
+      - name: Pre-download and verify FastEmbed ONNX model
+        run: |
+          python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='sentence-transformers/all-MiniLM-L6-v2')"
+          python -c "import sys; sys.path.insert(0, 'backend'); from app.services.embedding_service import get_embedding_diagnostics; d = get_embedding_diagnostics(); print(d); assert d['backend'].startswith('fastembed:'), f'Expected fastembed backend, got {d}'"
       - name: Run pytest suite (FastEmbed ONNX)
         run: pytest -q
       - name: Verify evaluation artifact provenance

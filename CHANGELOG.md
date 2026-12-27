@@ -11,6 +11,7 @@ All notable changes to this project are documented here, organized by release.
 - **Explicit Browser Save Status (`frontend/app/page.tsx`, `frontend/lib/localStorage.ts`)**: Switched `page.tsx` to `saveRoadmapResult()`, displaying a visible warning banner if storage is read-only (newer schema) or unavailable.
 - **Holdout Evaluation & Provenance (`evaluation/experiments/verify_v3_pipeline.py`)**: Added `goal_holdout_benchmark.json` SHA-256 hash to provenance, per-case failure logging, and explicit holdout gates (`14/14` total gates).
 - **Previous Hardening Included**: Cached TF-IDF role vectors, canonical `skill_name` validation in `feedback.py`, `REQUEST_CANCELLED` vs `BACKEND_TIMEOUT` error separation, and `/goal` vs `/recommend` contract tests.
+- **CI & Final Release Polish**: Enforced nonzero exit code (`sys.exit(1)`) on failed release gates in `verify_v3_pipeline.py`; added `.github/workflows/ci.yml` running `pytest`, provenance verification, FastEmbed backend assertion, and release evaluation gates on Python 3.11 plus `npm test`, `tsc --noEmit`, and `npm run build` on Node 24; stabilized `QuizModal` `onClose` via ref; added `fallbackEntry` persistence test (`6/6` frontend tests); tightened ML Engineer fallback test to exact `ambiguous` status.
 
 ---
 

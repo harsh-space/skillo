@@ -104,7 +104,7 @@ Skillo includes curated competencies across 6 engineering tracks:
 
 ### Prerequisites
 - **Python 3.10+** (Python 3.11+ recommended)
-- **Node.js 18+** and **npm**
+- **Node.js 24** (pinned in `.nvmrc`) and **npm**
 
 ### Local Development Setup
 
