@@ -4,7 +4,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   RefreshCw,
   Compass,
-  Sparkles,
   ChevronLeft,
   CheckCircle2,
   Clock,
@@ -12,6 +11,7 @@ import {
   X,
   ChevronDown,
   ChevronUp,
+  Plus,
 } from 'lucide-react';
 import RoadmapTimeline from './RoadmapTimeline';
 import QuizModal from './QuizModal';
@@ -82,139 +82,149 @@ export default function Dashboard({
     Number(roadmap.reduce((acc, s) => acc + (s.estimated_hours || 0), 0).toFixed(1));
 
   return (
-    <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 relative pb-24">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-4 mb-6 pb-6 border-b border-slate-800/80">
-        <div className="flex items-center gap-3">
+    <div className="max-w-6xl mx-auto py-10 px-4 sm:px-6 relative pb-24">
+      {/* Editorial Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4 mb-8 pb-6 border-b border-[rgba(255,242,232,0.08)]">
+        <div className="flex items-start gap-3.5">
           <button
+            type="button"
             onClick={onReset}
-            className="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
-            title="Back to Goal & Skills"
+            className="mt-1 p-2.5 rounded-full bg-[#1a1613] hover:bg-[#241f1b] border border-[rgba(255,242,232,0.1)] text-[#b4aba2] hover:text-[#f5f1ec] transition-colors cursor-pointer"
+            title="Back to goal input"
+            aria-label="Back to goal input"
           >
-            <ChevronLeft className="w-5 h-5" />
+            <ChevronLeft className="w-4 h-4" />
           </button>
           <div>
-            <div className="flex items-center gap-2 text-xs text-slate-400">
-              <span className="font-semibold text-indigo-400">Target Roadmap</span>
-              <span>•</span>
-              <span>~{totalHours} hrs estimated</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white mt-1 flex items-center gap-2">
-              <Compass className="w-6 h-6 text-indigo-400" />
-              <span className="bg-gradient-to-r from-indigo-400 to-cyan-400 bg-clip-text text-transparent">
-                {roadmapData.target_role}
+            <div className="flex items-center gap-2.5 text-[11px] uppercase tracking-[0.14em] text-[#e07b53] font-medium mb-1">
+              <Compass className="w-3.5 h-3.5" />
+              <span>Target Roadmap</span>
+              <span className="text-[#6e655d]">·</span>
+              <span className="font-mono text-[#b4aba2] normal-case tracking-normal">
+                ~{totalHours} hrs estimated
               </span>
+            </div>
+            <h1 className="font-serif text-[36px] sm:text-[48px] leading-[1.06] tracking-[-0.02em] text-[#f5f1ec]">
+              {roadmapData.target_role}
             </h1>
           </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={refreshRoadmap}
+            disabled={isLoading}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1a1613] hover:bg-[#241f1b] border border-[rgba(255,242,232,0.1)] text-[#cfc7bd] hover:text-[#f5f1ec] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+            title="Recalculate fresh roadmap"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+          <button
+            type="button"
+            onClick={onReset}
+            className="btn-white-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>New goal</span>
+          </button>
         </div>
       </div>
 
       {isLoading ? (
         <div className="py-24 text-center">
-          <div className="w-10 h-10 border-3 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <h3 className="text-base font-bold text-white">Recalculating Roadmap...</h3>
-          <p className="text-xs text-slate-400 mt-1">Running hybrid skill matching and DAG ordering</p>
+          <div className="w-9 h-9 border-2 border-[#e07b53] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <h3 className="font-serif text-2xl text-[#f5f1ec]">Recalculating your path…</h3>
+          <p className="text-xs text-[#8d837a] mt-1">
+            Running hybrid skill matching and DAG prerequisite ordering
+          </p>
         </div>
       ) : (
-        <div className="space-y-6">
-          {/* Toolbar */}
+        <div className="space-y-8">
+          {/* Stats Capsule Toolbar */}
           <div ref={toolbarRef} className="relative z-20">
-            <div className="glass-card rounded-2xl p-2.5 sm:p-3 border border-slate-800/90 shadow-xl backdrop-blur-xl bg-slate-950/80 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-              <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-                <div className="px-3.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center gap-2">
-                  <span className="text-xs sm:text-sm font-mono font-bold bg-gradient-to-r from-indigo-300 to-cyan-300 bg-clip-text text-transparent">
-                    {progressPct}%
-                  </span>
-                  <span className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-                    Done
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveFloatingPanel((p) => (p === 'mastered' ? null : 'mastered'))}
-                  className={`px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs font-semibold transition-all cursor-pointer ${
-                    activeFloatingPanel === 'mastered'
-                      ? 'bg-emerald-600/30 border border-emerald-400 text-emerald-300'
-                      : 'bg-slate-900/80 hover:bg-emerald-950/40 border border-slate-800 text-emerald-400'
-                  }`}
-                >
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>Mastered</span>
-                  <span className="font-mono text-[11px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300">
-                    {masteredTotal}
-                  </span>
-                  {activeFloatingPanel === 'mastered' ? <ChevronUp className="w-3.5 h-3.5 opacity-70" /> : <ChevronDown className="w-3.5 h-3.5 opacity-70" />}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveFloatingPanel((p) => (p === 'gap' ? null : 'gap'))}
-                  className={`px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs font-semibold transition-all cursor-pointer ${
-                    activeFloatingPanel === 'gap'
-                      ? 'bg-rose-600/30 border border-rose-400 text-rose-300'
-                      : 'bg-slate-900/80 hover:bg-rose-950/40 border border-slate-800 text-rose-400'
-                  }`}
-                >
-                  <Clock className="w-4 h-4 shrink-0" />
-                  <span>Remaining Gap</span>
-                  <span className="font-mono text-[11px] px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300">
-                    {remainingGapCount}
-                  </span>
-                  {activeFloatingPanel === 'gap' ? <ChevronUp className="w-3.5 h-3.5 opacity-70" /> : <ChevronDown className="w-3.5 h-3.5 opacity-70" />}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveFloatingPanel((p) => (p === 'trajectory' ? null : 'trajectory'))}
-                  className={`px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs font-semibold transition-all cursor-pointer ${
-                    activeFloatingPanel === 'trajectory'
-                      ? 'bg-indigo-600/30 border border-indigo-400 text-indigo-300'
-                      : 'bg-slate-900/80 hover:bg-indigo-950/40 border border-slate-800 text-indigo-400'
-                  }`}
-                >
-                  <Network className="w-4 h-4 shrink-0" />
-                  <span className="hidden sm:inline">DAG Trajectory</span>
-                  <span className="sm:hidden">DAG</span>
-                  {activeFloatingPanel === 'trajectory' ? <ChevronUp className="w-3.5 h-3.5 opacity-70" /> : <ChevronDown className="w-3.5 h-3.5 opacity-70" />}
-                </button>
+            <div className="glass-card rounded-[24px] p-2.5 sm:p-3 flex flex-wrap items-center gap-2 sm:gap-2.5">
+              {/* Completion pill */}
+              <div className="px-4 py-2 rounded-full bg-[#12100e] border border-[rgba(255,242,232,0.08)] flex items-center gap-2">
+                <span className="text-sm font-mono font-semibold text-[#e07b53]">
+                  {progressPct}%
+                </span>
+                <span className="text-[10px] uppercase tracking-[0.12em] text-[#8d837a] font-medium">
+                  Done
+                </span>
               </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={refreshRoadmap}
-                  disabled={isLoading}
-                  className="px-3.5 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
-                  title="Recalculate fresh roadmap"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-                  <span className="hidden sm:inline">Refresh</span>
-                </button>
+              <button
+                type="button"
+                onClick={() => setActiveFloatingPanel((p) => (p === 'mastered' ? null : 'mastered'))}
+                className={`px-3.5 py-2 rounded-full flex items-center gap-2 text-xs font-medium transition-colors cursor-pointer border ${
+                  activeFloatingPanel === 'mastered'
+                    ? 'bg-[rgba(111,184,138,0.14)] border-[rgba(111,184,138,0.4)] text-[#a8ddb9]'
+                    : 'bg-[#1a1613] hover:bg-[#221d19] border-[rgba(255,242,232,0.08)] text-[#cfc7bd]'
+                }`}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#6fb88a] shrink-0" />
+                <span>Mastered</span>
+                <span className="font-mono text-[11px] text-[#6fb88a]">{masteredTotal}</span>
+                {activeFloatingPanel === 'mastered' ? (
+                  <ChevronUp className="w-3.5 h-3.5 opacity-70" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                )}
+              </button>
 
-                <button
-                  type="button"
-                  onClick={onReset}
-                  className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-indigo-600/30 transition-all cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>New Goal</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setActiveFloatingPanel((p) => (p === 'gap' ? null : 'gap'))}
+                className={`px-3.5 py-2 rounded-full flex items-center gap-2 text-xs font-medium transition-colors cursor-pointer border ${
+                  activeFloatingPanel === 'gap'
+                    ? 'bg-[rgba(224,123,83,0.14)] border-[rgba(224,123,83,0.4)] text-[#f2b59b]'
+                    : 'bg-[#1a1613] hover:bg-[#221d19] border-[rgba(255,242,232,0.08)] text-[#cfc7bd]'
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5 text-[#e07b53] shrink-0" />
+                <span>Remaining</span>
+                <span className="font-mono text-[11px] text-[#e07b53]">{remainingGapCount}</span>
+                {activeFloatingPanel === 'gap' ? (
+                  <ChevronUp className="w-3.5 h-3.5 opacity-70" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveFloatingPanel((p) => (p === 'trajectory' ? null : 'trajectory'))}
+                className={`px-3.5 py-2 rounded-full flex items-center gap-2 text-xs font-medium transition-colors cursor-pointer border ${
+                  activeFloatingPanel === 'trajectory'
+                    ? 'bg-[rgba(255,242,232,0.1)] border-[rgba(255,242,232,0.28)] text-[#f5f1ec]'
+                    : 'bg-[#1a1613] hover:bg-[#221d19] border-[rgba(255,242,232,0.08)] text-[#cfc7bd]'
+                }`}
+              >
+                <Network className="w-3.5 h-3.5 text-[#b4aba2] shrink-0" />
+                <span>DAG Trajectory</span>
+                {activeFloatingPanel === 'trajectory' ? (
+                  <ChevronUp className="w-3.5 h-3.5 opacity-70" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                )}
+              </button>
             </div>
 
             {activeFloatingPanel && (
-              <div className="mt-3 glass-card rounded-2xl p-5 border border-slate-700/80 shadow-2xl shadow-black/70 backdrop-blur-xl">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-3">
-                  <div className="flex items-center gap-2 font-bold text-sm text-white">
-                    {activeFloatingPanel === 'mastered' && <span>Mastered Competencies ({masteredTotal})</span>}
-                    {activeFloatingPanel === 'gap' && <span>Skill Gap Breakdown ({remainingGapCount} remaining)</span>}
-                    {activeFloatingPanel === 'trajectory' && <span>Topological Trajectory & Stages</span>}
+              <div className="mt-3 glass-card rounded-[20px] p-5">
+                <div className="flex items-center justify-between pb-3 border-b border-[rgba(255,242,232,0.08)] mb-3.5">
+                  <div className="font-serif text-xl text-[#f5f1ec]">
+                    {activeFloatingPanel === 'mastered' && `Mastered competencies (${masteredTotal})`}
+                    {activeFloatingPanel === 'gap' && `Remaining gaps (${remainingGapCount})`}
+                    {activeFloatingPanel === 'trajectory' && 'Topological sequence & stages'}
                   </div>
                   <button
                     type="button"
                     onClick={() => setActiveFloatingPanel(null)}
-                    className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+                    className="p-1.5 rounded-full text-[#8d837a] hover:text-[#f5f1ec] hover:bg-[#241f1b] cursor-pointer"
+                    aria-label="Close panel"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -225,9 +235,9 @@ export default function Dashboard({
                     {entry.current_skills.map((skill, idx) => (
                       <span
                         key={`curr_${idx}`}
-                        className="px-3 py-1 rounded-lg bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-xs font-medium flex items-center gap-1.5"
+                        className="px-3 py-1 rounded-full bg-[rgba(111,184,138,0.1)] border border-[rgba(111,184,138,0.28)] text-[#a8ddb9] text-xs font-medium inline-flex items-center gap-1.5"
                       >
-                        <CheckCircle2 className="w-3 h-3" />
+                        <CheckCircle2 className="w-3 h-3 text-[#6fb88a]" />
                         {skill}
                       </span>
                     ))}
@@ -236,29 +246,33 @@ export default function Dashboard({
 
                 {activeFloatingPanel === 'gap' && (
                   <div className="flex flex-wrap gap-2 max-h-60 overflow-y-auto pr-1">
-                    {roadmap.filter((s) => s.status !== 'completed').map((s, idx) => (
-                      <span
-                        key={`rem_${idx}`}
-                        className="px-3 py-1 rounded-lg bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs font-medium"
-                      >
-                        {s.skill_name}
-                      </span>
-                    ))}
+                    {roadmap
+                      .filter((s) => s.status !== 'completed')
+                      .map((s, idx) => (
+                        <span
+                          key={`rem_${idx}`}
+                          className="px-3 py-1 rounded-full bg-[rgba(224,123,83,0.1)] border border-[rgba(224,123,83,0.28)] text-[#f2b59b] text-xs font-medium"
+                        >
+                          {s.skill_name}
+                        </span>
+                      ))}
                   </div>
                 )}
 
                 {activeFloatingPanel === 'trajectory' && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-72 overflow-y-auto pr-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pr-1">
                     {roadmap.map((s) => (
                       <div
                         key={s.step_id}
-                        className="p-2.5 rounded-xl border border-slate-800 bg-slate-900/60 text-xs flex items-center justify-between gap-2"
+                        className="px-3 py-2.5 rounded-xl border border-[rgba(255,242,232,0.08)] bg-[#14110f] text-xs flex items-center justify-between gap-2"
                       >
                         <div className="truncate">
-                          <span className="font-mono text-[10px] text-slate-400 mr-1.5">#{s.step}</span>
-                          <span className="font-semibold text-white">{s.skill_name}</span>
+                          <span className="font-mono text-[10px] text-[#e07b53] mr-1.5">
+                            {String(s.step).padStart(2, '0')}
+                          </span>
+                          <span className="font-medium text-[#f5f1ec]">{s.skill_name}</span>
                         </div>
-                        <span className="text-[10px] uppercase text-indigo-300 shrink-0">
+                        <span className="text-[10px] uppercase tracking-wider text-[#8d837a] shrink-0">
                           {s.difficulty_stage || 'core'} · {s.estimated_hours || 4}h
                         </span>
                       </div>
@@ -269,8 +283,12 @@ export default function Dashboard({
             )}
           </div>
 
-          {/* Roadmap Timeline + XAI Side Panel */}
-          <div className={`w-full transition-all duration-300 ${activeExplainStep ? 'grid grid-cols-1 lg:grid-cols-12 gap-6 items-start' : ''}`}>
+          {/* Roadmap Timeline + Inline XAI Panel */}
+          <div
+            className={`w-full transition-all duration-300 ${
+              activeExplainStep ? 'grid grid-cols-1 lg:grid-cols-12 gap-6 items-start' : ''
+            }`}
+          >
             <div className={activeExplainStep ? 'lg:col-span-7 xl:col-span-8' : 'w-full'}>
               <RoadmapTimeline
                 roadmap={roadmap}
