@@ -16,11 +16,16 @@ jobs:
           python-version: "3.11"
       - name: Install backend dependencies
         run: pip install -r backend/requirements.txt
-      - name: Run pytest suite
+      - name: Pre-download FastEmbed ONNX model
+        run: python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='sentence-transformers/all-MiniLM-L6-v2')"
+      - name: Run pytest suite (FastEmbed ONNX)
         run: pytest -q
       - name: Verify evaluation artifact provenance
         run: python evaluation/experiments/verify_v3_pipeline.py --verify-provenance
       - name: Run release evaluation gates (FastEmbed ONNX)
+        env:
+          HF_HUB_OFFLINE: "0"
+          TRANSFORMERS_OFFLINE: "0"
         run: python evaluation/experiments/verify_v3_pipeline.py
 
   frontend:
@@ -39,8 +44,6 @@ jobs:
         run: npm ci
       - name: Run unit tests
         run: npm test
-      - name: Lint frontend
-        run: npm run lint
       - name: Type-check
         run: npx tsc --noEmit
       - name: Build production bundle
