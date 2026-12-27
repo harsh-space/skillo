@@ -151,13 +151,13 @@ docker run -p 8000:8000 skillo-ai
 
 ---
 
-## Verified Benchmark Results (v3.0.0)
+## Verified Benchmark Results (v3.0.1)
 
-Recorded in [`evaluation/results/v3_baseline_results.json`](evaluation/results/v3_baseline_results.json) with full provenance (git SHA, dataset SHA-256 hashes, embedding backend, thresholds, and timestamp):
+Recorded in [`evaluation/results/v3_baseline_results.json`](evaluation/results/v3_baseline_results.json) with full provenance (git SHA, full SHA-256 dataset & taxonomy hashes, embedding backend, thresholds, and timestamp):
 
 <div align="center">
 
-| Metric | v1.1 (TF-IDF) | v2 (MiniLM) | v3.0 (Stateless + Calibrated) | Gate | Status |
+| Metric | v1.1 (TF-IDF) | v2 (MiniLM) | v3.0.1 (Stateless + Calibrated) | Gate | Status |
 | :--- | ---: | ---: | ---: | ---: | :---: |
 | Goal Accuracy (supported, 30 queries) | 76.7% (23/30) | 93.3% (28/30) | **90.0% (27/30)** | ≥ 90.0% | PASS |
 | Goal Macro F1 | 0.774 | 0.924 | **0.921** | ≥ 0.900 | PASS |

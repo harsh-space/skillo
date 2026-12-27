@@ -37,9 +37,22 @@ _TFIDF_ROLE_CACHE: Dict[Any, List[Any]] = {}
 
 DENSE_CONFIDENCE_THRESHOLD = 0.21
 DENSE_AMBIGUITY_MARGIN = 0.06
+
+# Fallback scoring constants (separate scale from dense cosine similarity):
+#   - True role name / alias match provides strong role evidence.
+#   - Technology keywords provide capped supporting evidence so broad terms
+#     (e.g., 'sql', 'docker', 'pipeline') cannot override actual career intent.
 TFIDF_CONFIDENCE_THRESHOLD = 0.45
 TFIDF_AMBIGUITY_MARGIN = 0.08
+TFIDF_ROLE_TITLE_BOOST = 0.40
+TFIDF_ALIAS_BOOST = 0.35
+TFIDF_KEYWORD_BOOST = 0.14
+TFIDF_KEYWORD_CAP = 0.28
 TOKEN_AMBIGUITY_MARGIN = 1
+TOKEN_TITLE_WEIGHT = 5
+TOKEN_ALIAS_WEIGHT = 4
+TOKEN_KEYWORD_WEIGHT = 2
+TOKEN_KEYWORD_CAP = 4
 
 
 class LLMGoalOutput(BaseModel):
@@ -339,30 +352,33 @@ def _semantic_embed_parse(goal_text: str, roles: List[Dict[str, Any]], skills: L
 
                 matched_role_specific = False
                 if r["name"].lower() in goal_lower:
-                    sim += 0.40
+                    sim += TFIDF_ROLE_TITLE_BOOST
                     matched_role_specific = True
 
                 for alias in alias_map.get(r_id, []):
                     if " " in alias or "-" in alias or "/" in alias:
                         if alias in goal_lower:
-                            sim += 0.35
+                            sim += TFIDF_ALIAS_BOOST
                             matched_role_specific = True
                     else:
                         if alias in goal_words:
-                            sim += 0.35
+                            sim += TFIDF_ALIAS_BOOST
                             matched_role_specific = True
 
-                # Lower weight for technology evidence terms so a single broad tool
-                # (e.g. 'sql' or 'docker') cannot dominate a role synonym.
+                # Capped supporting evidence for technology keywords: a single broad
+                # tool cannot bypass the threshold or dominate a true role synonym.
+                kw_hits = 0
                 for kw in keyword_map.get(r_id, []):
                     if " " in kw or "-" in kw or "/" in kw:
                         if kw in goal_lower:
-                            sim += 0.16
-                            matched_role_specific = True
+                            kw_hits += 1
                     else:
                         if kw in goal_words:
-                            sim += 0.16
-                            matched_role_specific = True
+                            kw_hits += 1
+                if kw_hits > 0:
+                    sim += min(TFIDF_KEYWORD_CAP, kw_hits * TFIDF_KEYWORD_BOOST)
+                    if kw_hits >= 2:
+                        matched_role_specific = True
 
                 sim = max(0.0, min(sim, 1.0))
                 if not matched_role_specific and sim < TFIDF_CONFIDENCE_THRESHOLD:
@@ -438,21 +454,23 @@ def _semantic_embed_parse(goal_text: str, roles: List[Dict[str, Any]], skills: L
         role_skills = [skill_map.get(s_id, s_id).lower() for s_id in r.get("required_skills", [])]
         score = sum(1 for sk in role_skills if sk in goal_lower)
         if r["name"].lower() in goal_lower:
-            score += 5
+            score += TOKEN_TITLE_WEIGHT
         for alias in alias_map.get(r_id, []):
             if " " in alias or "-" in alias or "/" in alias:
                 if alias in goal_lower:
-                    score += 4
+                    score += TOKEN_ALIAS_WEIGHT
             else:
                 if alias in goal_words:
-                    score += 4
+                    score += TOKEN_ALIAS_WEIGHT
+        kw_score = 0
         for kw in keyword_map.get(r_id, []):
             if " " in kw or "-" in kw or "/" in kw:
                 if kw in goal_lower:
-                    score += 2
+                    kw_score += TOKEN_KEYWORD_WEIGHT
             else:
                 if kw in goal_words:
-                    score += 2
+                    kw_score += TOKEN_KEYWORD_WEIGHT
+        score += min(TOKEN_KEYWORD_CAP, kw_score)
         scored_tokens.append((score, r))
 
     scored_tokens.sort(key=lambda item: item[0], reverse=True)

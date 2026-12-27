@@ -18,7 +18,7 @@ def test_health_reports_dependencies():
     res = client.get("/health")
     assert res.status_code == 200
     body = res.json()
-    assert body["version"] == "3.0.0"
+    assert body["version"] == "3.0.1"
     assert body["taxonomy_loaded"] is True
     assert body["taxonomy_counts"]["roles"] >= 6
     assert "embedding_backend" in body
@@ -226,12 +226,35 @@ def test_role_aliases_unique_and_valid():
 
     roles = db.list_documents("roles")
     assert all(len(r.get("aliases", [])) > 0 for r in roles)
+    assert all(len(r.get("keywords", [])) > 0 for r in roles)
     seen = {}
     for r in roles:
+        role_aliases = {a.lower().strip() for a in r.get("aliases", [])}
+        seen_kw = set()
         for alias in r.get("aliases", []):
             key = alias.lower().strip()
             assert key not in seen, f"Duplicate alias '{alias}' in {seen[key]} and {r['role_id']}"
             seen[key] = r["role_id"]
+        for kw in r.get("keywords", []):
+            key = kw.lower().strip()
+            assert key, f"Empty keyword in {r['role_id']}"
+            assert key not in seen_kw, f"Duplicate keyword '{kw}' in {r['role_id']}"
+            assert key not in role_aliases, f"Keyword '{kw}' overlaps alias in {r['role_id']}"
+            seen_kw.add(key)
+
+
+def test_fallback_single_broad_keyword_is_not_decisive(monkeypatch):
+    from app.services import goal_parser
+    from app.services.db import db
+
+    monkeypatch.setattr(goal_parser, "_dense_semantic_parse", lambda *a, **kw: None)
+    roles = db.list_documents("roles")
+    skills = db.list_documents("skills")
+
+    # A single generic technology keyword ('sql' / 'pipeline') should not confidently
+    # establish an unrelated career goal on its own.
+    res = goal_parser._semantic_embed_parse("I want to study history and sql", roles, skills)
+    assert res.status != "matched" or res.target_role_id != "role_backend_developer" or res.confidence < 0.50
 
 
 def test_goal_and_recommend_contract_agree():

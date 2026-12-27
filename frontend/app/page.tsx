@@ -59,7 +59,33 @@ export default function Home() {
   ) => {
     if (!activeEntry) return;
     const updated = updateSavedRoadmapSteps(activeEntry.id, updatedSteps, newlyMasteredSkill);
-    if (updated) setActiveEntry(updated);
+    if (updated) {
+      setActiveEntry(updated);
+      return;
+    }
+
+    // Keep session-only (unsaved) roadmaps fully interactive when storage is unavailable or read-only.
+    const now = new Date().toISOString();
+    setActiveEntry((prev) => {
+      if (!prev) return prev;
+      const nextSkills =
+        newlyMasteredSkill && !prev.current_skills.includes(newlyMasteredSkill)
+          ? [...prev.current_skills, newlyMasteredSkill]
+          : prev.current_skills;
+      return {
+        ...prev,
+        current_skills: nextSkills,
+        data: {
+          ...prev.data,
+          roadmap: updatedSteps,
+          total_estimated_hours: Number(
+            updatedSteps.reduce((acc, s) => acc + (s.estimated_hours || 0), 0).toFixed(1)
+          ),
+          updated_at: now,
+        },
+        updated_at: now,
+      };
+    });
   };
 
   const handleReset = () => {

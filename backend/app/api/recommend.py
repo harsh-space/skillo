@@ -11,8 +11,8 @@ from app.services.xai import _template_grounded_explanation
 
 router = APIRouter(tags=["Recommendation"])
 
-TAXONOMY_VERSION = "3.0.0"
-PIPELINE_VERSION = "3.0.0"
+TAXONOMY_VERSION = "3.0.0"  # Curated taxonomy schema version
+PIPELINE_VERSION = "3.0.1"  # Recommendation pipeline release version
 
 
 @router.post("/recommend", response_model=RoadmapResponse)

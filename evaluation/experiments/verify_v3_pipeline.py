@@ -58,7 +58,7 @@ RESULTS_DIR = PROJECT_ROOT / "evaluation" / "results"
 
 
 def _sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def _git_sha() -> str:
@@ -446,6 +446,12 @@ def main():
                 "goal_holdout_benchmark": _sha256_file(DATASETS_DIR / "goal_holdout_benchmark.json"),
                 "skill_gap_benchmark": _sha256_file(DATASETS_DIR / "skill_gap_benchmark.json"),
                 "resource_ranking_benchmark": _sha256_file(DATASETS_DIR / "resource_ranking_benchmark.json"),
+            },
+            "taxonomy_hashes": {
+                "seed_roles": _sha256_file(PROJECT_ROOT / "backend" / "app" / "data" / "seed_roles.json"),
+                "seed_skills": _sha256_file(PROJECT_ROOT / "backend" / "app" / "data" / "seed_skills.json"),
+                "seed_prerequisites": _sha256_file(PROJECT_ROOT / "backend" / "app" / "data" / "seed_prerequisites.json"),
+                "seed_resources": _sha256_file(PROJECT_ROOT / "backend" / "app" / "data" / "seed_resources.json"),
             },
         },
         "goal_classification": gc,

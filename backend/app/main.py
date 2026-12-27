@@ -33,10 +33,12 @@ async def lifespan(app: FastAPI):
     yield
 
 
+APP_VERSION = "3.0.1"
+
 app = FastAPI(
     title="Skillo AI — Stateless Learning Path Recommender API",
     description="Stateless AI, semantic matching, and DAG roadmap engine for Skillo AI v3. Roadmaps persist locally in the user's browser.",
-    version="3.0.0",
+    version=APP_VERSION,
     lifespan=lifespan,
 )
 
@@ -75,7 +77,7 @@ app.include_router(taxonomy.router, prefix=API_PREFIX)
 def root():
     return {
         "status": "online",
-        "version": "3.0.0",
+        "version": APP_VERSION,
         "mode": "stateless",
         "service": "Skillo AI — Intelligent Learning Path Recommender",
         "docs": "/docs",
@@ -96,7 +98,7 @@ def health_check():
     )
     return {
         "status": overall,
-        "version": "3.0.0",
+        "version": APP_VERSION,
         "taxonomy_loaded": taxonomy_ready,
         "taxonomy_counts": counts,
         "embedding_backend": emb_diag["backend"],

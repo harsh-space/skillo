@@ -51,6 +51,8 @@ python evaluation/experiments/verify_v3_pipeline.py
 | `goal_macro_f1_ge_0_90` | `≥ 0.90` | Macro F1 across all 6 target roles |
 | `goal_ambiguous_detection_ge_0_50` | `≥ 0.50` | 4 ambiguous multi-role queries |
 | `goal_out_of_scope_rejection_ge_0_50` | `≥ 0.50` | 6 out-of-scope / nonsense queries |
+| `holdout_supported_ge_0_75` | `≥ 0.75` | 8 independent held-out supported queries (`goal_holdout_benchmark.json`, small sample) |
+| `holdout_oos_ge_0_50` | `≥ 0.50` | 2 independent held-out out-of-scope queries (`goal_holdout_benchmark.json`) |
 | `skill_f1_ge_0_95` | `≥ 0.95` | 14 binary skill-gap pairs (10 partial pairs tracked separately) |
 | `resource_mrr_at_3_ge_0_85` | `≥ 0.85` | 8 curated resource relevance queries (`MRR@3`) |
 | `roadmap_is_dag` | `True` | Full prerequisite graph is acyclic |
