@@ -1,5 +1,6 @@
 from typing import List, Optional, Dict, Any, Literal
 from pydantic import BaseModel, Field
+from app.version import PIPELINE_VERSION, TAXONOMY_VERSION
 
 
 class CandidateRole(BaseModel):
@@ -82,8 +83,8 @@ class RoadmapResponse(BaseModel):
     gap_summary: GapSummary
     total_estimated_hours: float = Field(default=0.0, ge=0.0)
     model_backend: str = "unavailable"
-    taxonomy_version: str = "3.0.0"
-    pipeline_version: str = "3.0.0"
+    taxonomy_version: str = TAXONOMY_VERSION
+    pipeline_version: str = PIPELINE_VERSION
     updated_at: str
 
 

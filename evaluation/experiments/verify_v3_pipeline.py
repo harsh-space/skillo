@@ -58,7 +58,52 @@ RESULTS_DIR = PROJECT_ROOT / "evaluation" / "results"
 
 
 def _sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    """Line-ending-normalized SHA-256 so hashes match across Windows CRLF and Unix LF."""
+    normalized = path.read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(normalized).hexdigest()
+
+
+def _current_hashes() -> tuple[dict[str, str], dict[str, str]]:
+    dataset_hashes = {
+        "goal_benchmark": _sha256_file(DATASETS_DIR / "goal_classification_benchmark.json"),
+        "goal_holdout_benchmark": _sha256_file(DATASETS_DIR / "goal_holdout_benchmark.json"),
+        "skill_gap_benchmark": _sha256_file(DATASETS_DIR / "skill_gap_benchmark.json"),
+        "resource_ranking_benchmark": _sha256_file(DATASETS_DIR / "resource_ranking_benchmark.json"),
+    }
+    data_dir = PROJECT_ROOT / "backend" / "app" / "data"
+    taxonomy_hashes = {
+        "seed_roles": _sha256_file(data_dir / "seed_roles.json"),
+        "seed_skills": _sha256_file(data_dir / "seed_skills.json"),
+        "seed_prerequisites": _sha256_file(data_dir / "seed_prerequisites.json"),
+        "seed_resources": _sha256_file(data_dir / "seed_resources.json"),
+    }
+    return dataset_hashes, taxonomy_hashes
+
+
+def verify_provenance(artifact_path: Path) -> int:
+    """Exit 0 iff every dataset and taxonomy hash in artifact matches current files."""
+    if not artifact_path.exists():
+        print(f"[FAIL] Artifact not found: {artifact_path}")
+        return 1
+    report = json.load(open(artifact_path, encoding="utf-8"))
+    prov = report.get("provenance", {})
+    cur_ds, cur_tx = _current_hashes()
+    mismatches = []
+    for k, expected in cur_ds.items():
+        got = prov.get("dataset_hashes", {}).get(k)
+        if got != expected:
+            mismatches.append(f"dataset.{k}: recorded={got} current={expected}")
+    for k, expected in cur_tx.items():
+        got = prov.get("taxonomy_hashes", {}).get(k)
+        if got != expected:
+            mismatches.append(f"taxonomy.{k}: recorded={got} current={expected}")
+    if mismatches:
+        print("[FAIL] Provenance hash mismatch:")
+        for m in mismatches:
+            print(f"  - {m}")
+        return 1
+    print("[PASS] All dataset and taxonomy SHA-256 hashes match current source files.")
+    return 0
 
 
 def _git_sha() -> str:
@@ -393,6 +438,10 @@ def eval_xai_grounding():
 
 
 def main():
+    out_path = RESULTS_DIR / "v3_baseline_results.json"
+    if "--verify-provenance" in sys.argv:
+        sys.exit(verify_provenance(out_path))
+
     emb_diag = get_embedding_diagnostics()
     backend_name = emb_diag["backend"]
     print("=" * 66)
@@ -425,6 +474,7 @@ def main():
         "xai_structured_adversarial_rejected": xai["adversarial_rejected"] == xai["adversarial_total"],
     }
 
+    cur_dataset_hashes, cur_taxonomy_hashes = _current_hashes()
     report = {
         "version": "v3.0.1",
         "provenance": {
@@ -441,18 +491,8 @@ def main():
                 "dense_match": DENSE_MATCH_THRESHOLD,
                 "dense_partial": DENSE_PARTIAL_THRESHOLD,
             },
-            "dataset_hashes": {
-                "goal_benchmark": _sha256_file(DATASETS_DIR / "goal_classification_benchmark.json"),
-                "goal_holdout_benchmark": _sha256_file(DATASETS_DIR / "goal_holdout_benchmark.json"),
-                "skill_gap_benchmark": _sha256_file(DATASETS_DIR / "skill_gap_benchmark.json"),
-                "resource_ranking_benchmark": _sha256_file(DATASETS_DIR / "resource_ranking_benchmark.json"),
-            },
-            "taxonomy_hashes": {
-                "seed_roles": _sha256_file(PROJECT_ROOT / "backend" / "app" / "data" / "seed_roles.json"),
-                "seed_skills": _sha256_file(PROJECT_ROOT / "backend" / "app" / "data" / "seed_skills.json"),
-                "seed_prerequisites": _sha256_file(PROJECT_ROOT / "backend" / "app" / "data" / "seed_prerequisites.json"),
-                "seed_resources": _sha256_file(PROJECT_ROOT / "backend" / "app" / "data" / "seed_resources.json"),
-            },
+            "dataset_hashes": cur_dataset_hashes,
+            "taxonomy_hashes": cur_taxonomy_hashes,
         },
         "goal_classification": gc,
         "goal_holdout": gh,

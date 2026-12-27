@@ -20,6 +20,7 @@ from app.api import goal, recommend, feedback, explain, taxonomy
 from app.services.db import db
 from app.services.embedding_service import get_embedding_diagnostics
 from app.services.gap_analysis import get_embedding_model
+from app.version import APP_VERSION
 
 
 @asynccontextmanager
@@ -32,8 +33,6 @@ async def lifespan(app: FastAPI):
         print(f"[Startup Warning] Warm-up note: {exc}")
     yield
 
-
-APP_VERSION = "3.0.1"
 
 app = FastAPI(
     title="Skillo AI — Stateless Learning Path Recommender API",

@@ -8,11 +8,9 @@ from app.services.gap_analysis import run_gap_analysis
 from app.services.goal_parser import parse_goal
 from app.services.path_generator import generate_learning_path
 from app.services.xai import _template_grounded_explanation
+from app.version import PIPELINE_VERSION, TAXONOMY_VERSION
 
 router = APIRouter(tags=["Recommendation"])
-
-TAXONOMY_VERSION = "3.0.0"  # Curated taxonomy schema version
-PIPELINE_VERSION = "3.0.1"  # Recommendation pipeline release version
 
 
 @router.post("/recommend", response_model=RoadmapResponse)

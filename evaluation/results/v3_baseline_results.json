@@ -1,13 +1,13 @@
 {
   "version": "v3.0.1",
   "provenance": {
-    "git_sha": "af891ef",
+    "git_sha": "f30fafe",
     "embedding_backend": "sentence-transformers:all-MiniLM-L6-v2",
     "dense_embeddings_active": true,
     "fallback_active": false,
     "python_version": "3.13.15",
     "platform": "Windows-11-10.0.26300-SP0",
-    "timestamp": "2026-12-27T18:37:58Z",
+    "timestamp": "2026-12-27T18:51:16Z",
     "thresholds": {
       "dense_confidence": 0.21,
       "dense_ambiguity_margin": 0.06,
@@ -15,16 +15,16 @@
       "dense_partial": 0.48
     },
     "dataset_hashes": {
-      "goal_benchmark": "b8ab523a3e157d1d39b6b72c36d3e1e1376801cd460ebdbb52cef38f98261d7c",
+      "goal_benchmark": "67227a1cc57d27b1dabd215f8328200f36fd9e24d48cbcc00e2be57251d7a81f",
       "goal_holdout_benchmark": "05dbebe0032969f8b54d552a0519bbd0794d680047e5c4c5c02582b5692c5ed9",
-      "skill_gap_benchmark": "cb332f8f2d1719790dcc6290c0a8f95ed6fa9ad3b9a6214d36f5de01cee6ecb5",
+      "skill_gap_benchmark": "78ab74632fed8421d34188aef9d651205c24695d4e5d4f2057e475fc56f495c4",
       "resource_ranking_benchmark": "c65839b625d156374ba4c0831162adf89db2a0c87bb3cdaa8a4fef433730abe9"
     },
     "taxonomy_hashes": {
-      "seed_roles": "cdd952ecac807a4bf3e29e8bc132aca01f18fc0ed031df292dc39deeffbc2d82",
-      "seed_skills": "5ded6972cf74c7a8657851586a3209e3041b969f7190babc16a097885934c5ad",
-      "seed_prerequisites": "22dface992208f47fc34ab1a38bd106a75de2786a4400862bb3945260be8a5ac",
-      "seed_resources": "9e3b172c50c596ec4a63531ee82b44073d8874566df59f036d0a2fbdfcd90c4f"
+      "seed_roles": "679c7dc8775f0733d9af58b866c0320850cea230060a55be26f8eddc6db106b3",
+      "seed_skills": "e2468c4802b227b9eec00ad3fb058212968b52112fc08ed80d0fb983099a14c4",
+      "seed_prerequisites": "c0d92dd9bae3c9e56ad33df821f02521273d7656f7e89fe3021a008b14259b1d",
+      "seed_resources": "70ad28e9367fb74c8f354dec1d00ba309d55026c61fe5d982170cc0492a04375"
     }
   },
   "goal_classification": {
@@ -35,8 +35,8 @@
     "macro_precision": 0.9345,
     "macro_recall": 0.925,
     "macro_f1": 0.921,
-    "p50_latency_ms": 15.02,
-    "p95_latency_ms": 18.82,
+    "p50_latency_ms": 41.33,
+    "p95_latency_ms": 53.76,
     "ambiguous_total": 4,
     "ambiguous_detected": 3,
     "ambiguous_detection_rate": 0.75,
@@ -110,7 +110,7 @@
     "precision": 1.0,
     "recall": 1.0,
     "f1": 1.0,
-    "p50_latency_ms": 24.39,
+    "p50_latency_ms": 15.28,
     "partial_flagged": 8,
     "partial_total": 10,
     "partial_recall": 0.8,

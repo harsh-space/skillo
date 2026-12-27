@@ -257,6 +257,31 @@ def test_fallback_single_broad_keyword_is_not_decisive(monkeypatch):
     assert res.status != "matched" or res.target_role_id != "role_backend_developer" or res.confidence < 0.50
 
 
+def test_fallback_goal_classification_matrix(monkeypatch):
+    import pytest
+    from app.services import goal_parser
+    from app.services.db import db
+
+    monkeypatch.setattr(goal_parser, "_dense_semantic_parse", lambda *a, **kw: None)
+    roles = db.list_documents("roles")
+    skills = db.list_documents("skills")
+
+    cases = [
+        ("I want to become a backend developer", "matched", "role_backend_developer"),
+        ("I want to become a frontend engineer", "matched", "role_frontend_developer"),
+        ("I want to become a devops engineer", "matched", "role_devops_engineer"),
+        ("I want to become a machine learning engineer", "matched", "role_ml_engineer"),
+        ("I want to become an AI engineer", "matched", "role_ai_engineer"),
+        ("I want to become a pediatric surgeon", "out_of_scope", None),
+        ("asdfghjkl", "out_of_scope", None),
+        ("I want to study history and sql", "out_of_scope", None),
+    ]
+    for query, exp_status, exp_role in cases:
+        res = goal_parser._semantic_embed_parse(query, roles, skills)
+        assert res.status == exp_status, f"Query={query!r}: expected status {exp_status}, got {res.status}"
+        assert res.target_role_id == exp_role, f"Query={query!r}: expected role {exp_role}, got {res.target_role_id}"
+
+
 def test_goal_and_recommend_contract_agree():
     goal_query = "I want to become a licensed commercial airline pilot"
     g_res = client.post("/api/v1/goal", json={"goal_text": goal_query})
