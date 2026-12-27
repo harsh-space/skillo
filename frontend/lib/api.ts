@@ -6,15 +6,10 @@ export type ApiErrorCode =
   | 'NETWORK_UNAVAILABLE'
   | 'BACKEND_TIMEOUT'
   | 'NOT_FOUND'
-  | 'UNAUTHORIZED'
-  | 'CONFLICT'
   | 'VALIDATION_ERROR'
   | 'SERVER_ERROR'
   | 'UNKNOWN_ERROR';
 
-/**
- * Structured diagnostic error class for all frontend API interactions.
- */
 export class ApiError extends Error {
   public status: number;
   public code: ApiErrorCode;
@@ -33,10 +28,6 @@ interface RequestOptions extends RequestInit {
   timeoutMs?: number;
 }
 
-/**
- * Core centralized HTTP request executor with timeout enforcement,
- * structured error parsing, and graceful error categorization.
- */
 async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
   const { timeoutMs = 25000, ...fetchOptions } = options;
   const controller = new AbortController();
@@ -63,64 +54,17 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
       } catch {
         errPayload = null;
       }
-
       const detailMsg = errPayload?.detail || (typeof errPayload === 'string' ? errPayload : null);
-
       if (res.status === 404) {
-        throw new ApiError(
-          detailMsg || 'Service endpoint not found (404). Check API connection or route.',
-          404,
-          'NOT_FOUND',
-          errPayload
-        );
-      }
-      if (res.status === 401) {
-        throw new ApiError(
-          detailMsg || 'Authentication failed. Please check your credentials.',
-          401,
-          'UNAUTHORIZED',
-          errPayload
-        );
-      }
-      if (res.status === 403) {
-        throw new ApiError(
-          detailMsg || 'Access forbidden.',
-          403,
-          'UNAUTHORIZED',
-          errPayload
-        );
-      }
-      if (res.status === 409) {
-        throw new ApiError(
-          detailMsg || 'An account with this email already exists. Please sign in instead.',
-          409,
-          'CONFLICT',
-          errPayload
-        );
+        throw new ApiError(detailMsg || 'Service endpoint not found (404).', 404, 'NOT_FOUND', errPayload);
       }
       if (res.status === 422) {
-        throw new ApiError(
-          detailMsg || 'Invalid request parameters.',
-          422,
-          'VALIDATION_ERROR',
-          errPayload
-        );
+        throw new ApiError(detailMsg || 'Invalid request parameters.', 422, 'VALIDATION_ERROR', errPayload);
       }
       if (res.status >= 500) {
-        throw new ApiError(
-          detailMsg || 'Backend server encountered an error. Please try again.',
-          res.status,
-          'SERVER_ERROR',
-          errPayload
-        );
+        throw new ApiError(detailMsg || 'Backend server encountered an error.', res.status, 'SERVER_ERROR', errPayload);
       }
-
-      throw new ApiError(
-        detailMsg || `Request failed with HTTP status ${res.status}.`,
-        res.status,
-        'UNKNOWN_ERROR',
-        errPayload
-      );
+      throw new ApiError(detailMsg || `Request failed with HTTP status ${res.status}.`, res.status, 'UNKNOWN_ERROR', errPayload);
     }
 
     const contentType = res.headers.get('content-type') || '';
@@ -130,12 +74,10 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
     return (await res.text()) as unknown as T;
   } catch (err: any) {
     clearTimeout(timeoutId);
-    if (err instanceof ApiError) {
-      throw err;
-    }
+    if (err instanceof ApiError) throw err;
     if (err.name === 'AbortError') {
       throw new ApiError(
-        'Backend server request timed out. The server may be warming up — please try again in a few seconds.',
+        'Backend server request timed out. The server may be warming up — please try again.',
         408,
         'BACKEND_TIMEOUT'
       );
@@ -149,7 +91,7 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
 }
 
 // ----------------------------------------------------------------------------
-// Type Definitions
+// Type Definitions (Stateless v3)
 // ----------------------------------------------------------------------------
 
 export interface Skill {
@@ -165,6 +107,24 @@ export interface Role {
   required_skills: string[];
 }
 
+export interface CandidateRole {
+  role_id: string;
+  name: string;
+  score: number;
+}
+
+export interface GoalParseResult {
+  target_role: string | null;
+  target_role_id: string | null;
+  target_skills: string[];
+  parsed_intent?: string;
+  confidence?: number;
+  is_ambiguous: boolean;
+  status: 'matched' | 'ambiguous' | 'out_of_scope';
+  candidate_roles: CandidateRole[];
+  model_used?: string;
+}
+
 export interface ResourceInfo {
   resource_id: string;
   title: string;
@@ -172,6 +132,8 @@ export interface ResourceInfo {
   type: 'course' | 'project' | 'assessment';
   is_remedial: boolean;
   resource_status?: 'verified' | 'unavailable';
+  difficulty?: 'beginner' | 'intermediate' | 'advanced';
+  estimated_hours?: number;
 }
 
 export interface RoadmapStep {
@@ -186,6 +148,8 @@ export interface RoadmapStep {
   is_remedial: boolean;
   prerequisites: string[];
   gap_score: number;
+  difficulty_stage?: 'foundations' | 'core' | 'advanced' | 'remedial';
+  estimated_hours?: number;
 }
 
 export interface GapSkillDetail {
@@ -206,134 +170,70 @@ export interface GapSummary {
 }
 
 export interface RoadmapData {
-  learner_id: string;
   target_role: string;
   target_role_id: string;
   roadmap: RoadmapStep[];
   gap_summary: GapSummary;
+  total_estimated_hours?: number;
+  model_backend?: string;
+  taxonomy_version?: string;
+  pipeline_version?: string;
   updated_at: string;
 }
 
-export interface UserSession {
-  user_id: string;
-  name: string;
-  email: string;
-  learner_id: string;
-  token: string;
-}
-
-export interface RoadmapHistoryItem {
-  history_id: string;
-  learner_id: string;
-  target_role: string;
-  target_role_id: string;
-  created_at: string;
-  updated_at: string;
-  total_tasks: number;
-  completed_tasks: number;
-  progress_percentage: number;
-  steps: RoadmapStep[];
-  is_active: boolean;
+export interface FeedbackResult {
+  message: string;
+  adaptation_applied: string;
+  updated_roadmap: RoadmapStep[];
+  newly_mastered_skill?: string | null;
 }
 
 // ----------------------------------------------------------------------------
-// API Endpoints
+// Stateless API Endpoints
 // ----------------------------------------------------------------------------
 
 export async function fetchTaxonomy() {
-  return request<any>('/taxonomy');
+  return request<{ skills: Skill[]; roles: Role[]; prerequisites: any[] }>('/taxonomy');
 }
 
-export async function saveProfile(
-  learner_id: string,
-  name: string,
-  current_skills: string[],
-  target_role_id?: string
-) {
-  return request<any>('/profile', {
+export async function parseGoal(goal_text: string): Promise<GoalParseResult> {
+  return request<GoalParseResult>('/goal', {
     method: 'POST',
-    body: JSON.stringify({ learner_id, name, current_skills, target_role_id }),
+    body: JSON.stringify({ goal_text }),
   });
 }
 
-export async function parseGoal(learner_id: string, goal_text: string) {
-  return request<any>('/goal', {
-    method: 'POST',
-    body: JSON.stringify({ learner_id, goal_text }),
-  });
-}
-
-export async function fetchRoadmap(learner_id: string): Promise<RoadmapData> {
+export async function generateRoadmap(params: {
+  target_role_id?: string;
+  goal_text?: string;
+  current_skills: string[];
+  preferred_type?: string;
+}): Promise<RoadmapData> {
   return request<RoadmapData>('/recommend', {
     method: 'POST',
-    body: JSON.stringify({ learner_id }),
-  });
-}
-
-/** Always triggers a fresh roadmap generation (force recalculate from skills) */
-export async function generateRoadmap(learner_id: string): Promise<RoadmapData> {
-  return request<RoadmapData>('/recommend', {
-    method: 'POST',
-    body: JSON.stringify({ learner_id, force_regenerate: true }),
+    body: JSON.stringify(params),
   });
 }
 
 export async function sendFeedback(
-  learner_id: string,
+  steps: RoadmapStep[],
   step_id: string,
   event: string,
   value?: number
+): Promise<FeedbackResult> {
+  return request<FeedbackResult>('/feedback', {
+    method: 'POST',
+    body: JSON.stringify({ steps, step_id, event, value }),
+  });
+}
+
+export async function getStepExplanation(
+  step: RoadmapStep,
+  target_role: string,
+  all_steps: RoadmapStep[]
 ) {
-  return request<any>('/feedback', {
+  return request<any>('/explain', {
     method: 'POST',
-    body: JSON.stringify({ learner_id, step_id, event, value }),
-  });
-}
-
-export async function getStepExplanation(learner_id: string, step_id: string) {
-  return request<any>(`/explain/${learner_id}/${step_id}`);
-}
-
-export async function signupUser(name: string, email: string, password: string): Promise<UserSession> {
-  return request<UserSession>('/auth/signup', {
-    method: 'POST',
-    body: JSON.stringify({ name, email, password }),
-    timeoutMs: 20000,
-  });
-}
-
-export async function loginUser(email: string, password: string): Promise<UserSession> {
-  return request<UserSession>('/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ email, password }),
-    timeoutMs: 20000,
-  });
-}
-
-export async function fetchHistory(learner_id: string): Promise<RoadmapHistoryItem[]> {
-  try {
-    const data = await request<RoadmapHistoryItem[]>(`/history/${learner_id}`, {
-      timeoutMs: 7000,
-    });
-    return Array.isArray(data) ? data : [];
-  } catch (e) {
-    console.warn('fetchHistory failed or timed out:', e);
-    return [];
-  }
-}
-
-export async function activateHistoryRoadmap(
-  learner_id: string,
-  history_id: string
-): Promise<RoadmapData> {
-  return request<RoadmapData>('/history/activate', {
-    method: 'POST',
-    body: JSON.stringify({ learner_id, history_id }),
-  });
-}
-
-export async function deleteHistoryItem(learner_id: string, history_id: string): Promise<void> {
-  await request<void>(`/history/${learner_id}/${history_id}`, {
-    method: 'DELETE',
+    body: JSON.stringify({ step, target_role, all_steps }),
   });
 }

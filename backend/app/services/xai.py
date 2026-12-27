@@ -2,10 +2,8 @@ import logging
 import os
 import json
 import re
-from typing import Dict, Any, List, Optional
-import httpx
+from typing import List, Optional, Tuple
 from pydantic import BaseModel, Field, ValidationError
-from app.services.db import db
 from app.models.schemas import RoadmapStep, ExplanationResponse
 
 logger = logging.getLogger(__name__)
@@ -62,13 +60,13 @@ def _validate_and_parse_xai_output(
 def _template_grounded_explanation(
     step: RoadmapStep,
     target_role_name: str,
-    all_steps: List[RoadmapStep]
+    all_steps: List[RoadmapStep],
 ) -> str:
-    """Deterministic fact-grounded template fallback based on DAG graph relationships."""
-    step_index = step.step - 1
+    """Deterministic fact-grounded template synthesis based on DAG graph relationships."""
+    step_index = max(0, step.step - 1)
     upstream_in_path = [s.skill_name for s in all_steps[:step_index]]
     relevant_prereqs = [p for p in step.prerequisites if p in upstream_in_path]
-    downstream_in_path = [s for s in all_steps[step_index + 1:] if step.skill_name in s.prerequisites]
+    downstream_in_path = [s for s in all_steps[step_index + 1 :] if step.skill_name in s.prerequisites]
     downstream_names = [d.skill_name for d in downstream_in_path]
 
     if step.is_remedial:
@@ -79,22 +77,19 @@ def _template_grounded_explanation(
 
     explanation_parts = []
     if relevant_prereqs and downstream_names:
-        prereq_str = ", ".join(relevant_prereqs)
-        downstream_str = ", ".join(downstream_names)
-        explanation_parts.append(f"Recommended after {prereq_str} and before {downstream_str}")
+        explanation_parts.append(
+            f"Recommended after {', '.join(relevant_prereqs)} and before {', '.join(downstream_names)}"
+        )
     elif relevant_prereqs:
-        prereq_str = ", ".join(relevant_prereqs)
-        explanation_parts.append(f"Recommended after mastering {prereq_str}")
+        explanation_parts.append(f"Recommended after mastering {', '.join(relevant_prereqs)}")
     elif downstream_names:
-        downstream_str = ", ".join(downstream_names)
-        explanation_parts.append(f"Foundational requirement before {downstream_str}")
+        explanation_parts.append(f"Foundational requirement before {', '.join(downstream_names)}")
     else:
         explanation_parts.append(f"Core competency for {target_role_name}")
 
     if downstream_names:
-        first_downstream = downstream_names[0]
         explanation_parts.append(
-            f"— {step.skill_name} is a direct prerequisite for building the {first_downstream} module "
+            f"— {step.skill_name} is a direct prerequisite for building the {downstream_names[0]} module "
             f"in your target role, and closes a skill gap identified from your goal."
         )
     else:
@@ -105,35 +100,35 @@ def _template_grounded_explanation(
     return " ".join(explanation_parts)
 
 
-def generate_grounded_explanation(
+def generate_grounded_explanation_with_source(
     step: RoadmapStep,
     target_role_name: str,
-    all_steps: List[RoadmapStep]
-) -> str:
+    all_steps: List[RoadmapStep],
+) -> Tuple[str, str]:
     """
-    Generates a fact-grounded explanation based on prerequisite DAG edges,
-    target career role, and gap similarity score. Uses Gemini with strict structural
-    constraints, falling back to deterministic graph template synthesis.
+    Returns (explanation_text, source) where source is 'gemini' or 'template'.
+    Falls back cleanly to deterministic template whenever Gemini is unavailable
+    or fails strict DAG grounding validation.
     """
-    # 1. Upstream prerequisites in the path
-    step_index = step.step - 1
+    step_index = max(0, step.step - 1)
     upstream_in_path = [s.skill_name for s in all_steps[:step_index]]
     relevant_prereqs = [p for p in step.prerequisites if p in upstream_in_path]
-    
-    # 2. Downstream dependents in the path
-    downstream_in_path = [s for s in all_steps[step_index + 1:] if step.skill_name in s.prerequisites]
+    downstream_in_path = [s for s in all_steps[step_index + 1 :] if step.skill_name in s.prerequisites]
     downstream_names = [d.skill_name for d in downstream_in_path]
 
-    # 3. Try Gemini LLM Grounded Synthesis if GEMINI_API_KEY is available
     gemini_key = os.getenv("GEMINI_API_KEY")
-    if gemini_key:
+    if gemini_key and gemini_key != "your_gemini_api_key_here":
         try:
             from google import genai
             client = genai.Client(api_key=gemini_key)
 
             prereq_str = ", ".join(relevant_prereqs) if relevant_prereqs else "None (Foundational Entry Point)"
             downstream_str = ", ".join(downstream_names) if downstream_names else "Final Target Role Capstone"
-            remedial_note = "Note: This is an active remedial refresher module inserted after an assessment gap." if step.is_remedial else ""
+            remedial_note = (
+                "Note: This is an active remedial refresher module inserted after an assessment gap."
+                if step.is_remedial
+                else ""
+            )
 
             prompt = f"""You are an Explainable AI (XAI) learning path mentor.
 Given these STRICT, verified structural facts from the learner's DAG roadmap:
@@ -151,11 +146,11 @@ Rules:
 3. Respond ONLY with a valid JSON object matching this exact schema (no markdown fences):
 {{"explanation": "<2-sentence rationale>", "referenced_prerequisites": [<subset of Direct Upstream Prerequisites>], "referenced_downstream": [<subset of Downstream Modules Unlocked>]}}"""
 
-            for model_name in ['gemini-3-flash-preview', 'gemini-flash-latest']:
+            for model_name in ("gemini-3-flash-preview", "gemini-flash-latest"):
                 try:
                     response = client.models.generate_content(
                         model=model_name,
-                        contents=prompt
+                        contents=prompt,
                     )
                     validated_text = _validate_and_parse_xai_output(
                         response.text or "",
@@ -163,64 +158,44 @@ Rules:
                         downstream_names,
                     )
                     if validated_text:
-                        return validated_text
+                        return validated_text, "gemini"
                 except Exception:
                     continue
-        except Exception as e:
-            print(f"[XAI Service] Gemini XAI synthesis failed: {e}")
+        except Exception as exc:
+            logger.warning("[XAI Service] Gemini XAI synthesis failed: %s", exc)
 
-    # Fallback to deterministic template
-    return _template_grounded_explanation(step, target_role_name, all_steps)
+    return _template_grounded_explanation(step, target_role_name, all_steps), "template"
 
+
+def generate_grounded_explanation(
+    step: RoadmapStep,
+    target_role_name: str,
+    all_steps: List[RoadmapStep],
+) -> str:
+    text, _ = generate_grounded_explanation_with_source(step, target_role_name, all_steps)
+    return text
 
 
 async def explain_step(
-    learner_id: str,
-    step_id: str
+    step: RoadmapStep,
+    target_role: str,
+    all_steps: List[RoadmapStep],
 ) -> ExplanationResponse:
-    """
-    Returns an on-demand explanation for a single roadmap item with grounded fact metadata.
-    """
-    roadmap_doc = db.get_document("roadmaps", learner_id)
-    if not roadmap_doc:
-        return ExplanationResponse(
-            learner_id=learner_id,
-            step_id=step_id,
-            skill_name="Unknown",
-            explanation="Roadmap not found for learner.",
-            grounded_facts={}
-        )
-
-    steps_data = roadmap_doc.get("steps", [])
-    step_dict = next((s for s in steps_data if s["step_id"] == step_id), None)
-    if not step_dict:
-        return ExplanationResponse(
-            learner_id=learner_id,
-            step_id=step_id,
-            skill_name="Unknown",
-            explanation="Step not found in roadmap.",
-            grounded_facts={}
-        )
-
-    all_steps = [RoadmapStep(**s) for s in steps_data]
-    current_step = RoadmapStep(**step_dict)
-    target_role = roadmap_doc.get("target_role", "Software Engineer")
-
-    # Generate or refine grounded explanation with Gemini on-demand
-    explanation = generate_grounded_explanation(current_step, target_role, all_steps)
-
+    """Stateless on-demand explanation with grounded fact metadata."""
+    explanation, source = generate_grounded_explanation_with_source(step, target_role, all_steps)
     grounded_facts = {
         "target_role": target_role,
-        "prerequisites": current_step.prerequisites,
-        "gap_score": current_step.gap_score,
-        "step_order": current_step.step,
-        "is_remedial": current_step.is_remedial
+        "prerequisites": step.prerequisites,
+        "gap_score": step.gap_score,
+        "step_order": step.step,
+        "difficulty_stage": step.difficulty_stage,
+        "estimated_hours": step.estimated_hours,
+        "is_remedial": step.is_remedial,
     }
-
     return ExplanationResponse(
-        learner_id=learner_id,
-        step_id=step_id,
-        skill_name=current_step.skill_name,
+        step_id=step.step_id,
+        skill_name=step.skill_name,
         explanation=explanation,
-        grounded_facts=grounded_facts
+        grounded_facts=grounded_facts,
+        source=source,
     )

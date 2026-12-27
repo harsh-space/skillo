@@ -1,22 +1,25 @@
 """
-Skillo AI v2 — Constrained Multi-Factor Learning Resource Ranker (ADR-0003)
+Skillo AI v3 — Constrained Multi-Factor Learning Resource Ranker (ADR-0003)
 ===========================================================================
 
 Ranks verified resources strictly from the curated seed catalog (`resources`)
 using a weighted multi-factor score:
-  - Semantic / domain relevance to the milestone skill
-  - Difficulty alignment with learner gap score
+  - Semantic / domain relevance to the milestone skill (cached dense embeddings)
+  - Difficulty alignment with learner gap score (explicit metadata preferred)
   - Resource type / quality weight (course vs project vs assessment)
-  - Remedial alignment flag
+  - Format preference alignment
 
 Hard invariant: NEVER generates or invents external URLs.
 """
 
 from typing import Any, Dict, List, Optional
 
-from app.services.embedding_service import cosine_similarity, encode_text
+from app.services.embedding_service import (
+    cosine_similarity,
+    encode_text,
+    get_cached_embeddings,
+)
 
-# Default multi-factor weights (sum ≈ 1.0)
 W_RELEVANCE = 0.45
 W_DIFFICULTY = 0.25
 W_QUALITY = 0.20
@@ -28,16 +31,31 @@ _TYPE_QUALITY = {
     "assessment": 0.80,
 }
 
-# Lightweight heuristic difficulty signals from resource titles
-_BEGINNER_TERMS = ("basics", "primer", "fundamentals", "crash course", "get started", "first steps", "refresher", "intro", "overview", "for everybody")
-_ADVANCED_TERMS = ("advanced", "mastery", "masterclass", "production", "optimization", "tuning", "architecture", "system design", "fluent", "concurrent")
+_DIFFICULTY_MAP = {
+    "beginner": 0.25,
+    "intermediate": 0.55,
+    "advanced": 0.85,
+}
+
+# Keyword fallback ONLY when explicit `difficulty` metadata is absent
+_BEGINNER_TERMS = (
+    "basics", "primer", "fundamentals", "crash course", "get started",
+    "first steps", "refresher", "intro", "overview", "for everybody",
+)
+_ADVANCED_TERMS = (
+    "advanced", "mastery", "masterclass", "production", "optimization",
+    "tuning", "architecture", "system design", "fluent", "concurrent",
+)
 
 
-def _estimate_resource_difficulty(title: str, is_remedial: bool) -> float:
-    """Estimate resource difficulty on [0.0, 1.0] (0=beginner, 1=advanced)."""
-    if is_remedial:
+def estimate_resource_difficulty(resource: Dict[str, Any]) -> float:
+    """Return resource difficulty on [0.0, 1.0], preferring explicit metadata."""
+    if resource.get("is_remedial"):
         return 0.15
-    t = title.lower()
+    explicit = str(resource.get("difficulty", "")).strip().lower()
+    if explicit in _DIFFICULTY_MAP:
+        return _DIFFICULTY_MAP[explicit]
+    t = str(resource.get("title", "")).lower()
     if any(term in t for term in _ADVANCED_TERMS):
         return 0.80
     if any(term in t for term in _BEGINNER_TERMS):
@@ -53,6 +71,7 @@ def score_resource(
     prefer_remedial: bool = False,
     preferred_type: Optional[str] = "course",
     skill_vec: Optional[Any] = None,
+    res_vec: Optional[Any] = None,
 ) -> float:
     """Compute a constrained multi-factor score for a single catalog resource."""
     title = str(resource.get("title", ""))
@@ -60,9 +79,11 @@ def score_resource(
     is_remedial = bool(resource.get("is_remedial", False))
 
     # 1. Relevance (dense cosine when available, otherwise lexical overlap)
-    if skill_vec is not None:
-        res_vec = encode_text(f"{skill_name} {title}")
-        s_relevance = cosine_similarity(skill_vec, res_vec) if res_vec is not None else 0.7
+    if skill_vec is not None and res_vec is not None:
+        s_relevance = cosine_similarity(skill_vec, res_vec)
+    elif skill_vec is not None:
+        computed = encode_text(f"{skill_name} {title}")
+        s_relevance = cosine_similarity(skill_vec, computed) if computed is not None else 0.7
     else:
         skill_tokens = set(skill_name.lower().replace("&", " ").split())
         title_tokens = set(title.lower().replace(":", " ").replace("&", " ").split())
@@ -70,18 +91,17 @@ def score_resource(
         s_relevance = min(1.0, 0.6 + 0.4 * overlap)
 
     # 2. Difficulty alignment with learner's current gap score
-    # Higher gap_score (closer to already knowing the skill) -> prefer higher depth
     learner_level = max(0.0, min(1.0, gap_score))
     target_diff = 0.15 if prefer_remedial else (0.35 + 0.45 * learner_level)
-    res_diff = _estimate_resource_difficulty(title, is_remedial)
+    res_diff = estimate_resource_difficulty(resource)
     s_difficulty = max(0.0, 1.0 - abs(target_diff - res_diff))
 
-    # 3. Quality / type weight + slight boost for verified official docs/courses
+    # 3. Quality / type weight + remedial preference
     s_quality = _TYPE_QUALITY.get(res_type, 0.75)
     if prefer_remedial and is_remedial:
         s_quality = min(1.0, s_quality + 0.15)
     elif not prefer_remedial and is_remedial:
-        s_quality *= 0.45  # Strongly prefer primary courses over remedial refreshers
+        s_quality *= 0.45
 
     # 4. Format preference alignment
     s_format = 1.0 if (preferred_type and res_type == preferred_type.lower()) else 0.6
@@ -102,18 +122,26 @@ def rank_resources_for_skill(
     gap_score: float = 0.0,
     prefer_remedial: bool = False,
     preferred_type: Optional[str] = "course",
-    use_dense: bool = False,
+    use_dense: bool = True,
 ) -> List[Dict[str, Any]]:
     """
     Return catalog resources sorted descending by multi-factor score.
-    Only operates on passed-in verified catalog entries (zero hallucination).
+    Uses cached dense embeddings by default (`use_dense=True`) with clean
+    lexical fallback when dense embeddings are unavailable.
     """
     if not resources:
         return []
     if len(resources) == 1:
         return list(resources)
 
-    skill_vec = encode_text(f"{skill_name}: {skill_desc}" if skill_desc else skill_name) if use_dense else None
+    skill_vec = None
+    res_vecs = None
+    if use_dense:
+        skill_vec = encode_text(f"{skill_name}: {skill_desc}" if skill_desc else skill_name)
+        if skill_vec is not None:
+            res_keys = [str(r.get("resource_id", i)) for i, r in enumerate(resources)]
+            res_texts = [f"{skill_name} {r.get('title', '')} {r.get('type', '')}" for r in resources]
+            res_vecs = get_cached_embeddings(f"res_{skill_name.lower()}", res_keys, res_texts)
 
     scored = [
         (
@@ -125,12 +153,12 @@ def rank_resources_for_skill(
                 prefer_remedial=prefer_remedial,
                 preferred_type=preferred_type,
                 skill_vec=skill_vec,
+                res_vec=res_vecs[idx] if res_vecs is not None else None,
             ),
             idx,
             r,
         )
         for idx, r in enumerate(resources)
     ]
-    # Deterministic tie-breaking by original catalog index
     scored.sort(key=lambda item: (-item[0], item[1]))
     return [item[2] for item in scored]

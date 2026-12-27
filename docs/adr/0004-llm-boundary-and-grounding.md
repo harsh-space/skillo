@@ -1,7 +1,7 @@
 # ADR-0004: LLM Boundary and Taxonomy Grounding Invariants
 
-- **Status**: Accepted
-- **Date**: 2026-09-17
+- **Status**: Accepted (Updated in v3.0.0)
+- **Date**: 2026-09-17 (updated 2026-12-27)
 - **Deciders**: Skillo AI Core Team
 
 ---
@@ -54,6 +54,10 @@ We enforce a **strict structural boundary between Deterministic Algorithms and G
 - **100% DAG Topological Validity**: Guaranteed zero cyclic dependencies.
 - **High User Engagement**: Learners still benefit from rich, personalized AI coaching and tailored project ideas.
 - **Graceful Degradation**: Platform is 100% resilient to third-party AI outages.
+
+## Implementation Notes (v3.0.0)
+- **Endpoint split:** `POST /api/v1/recommend` uses deterministic DAG-grounded templates (`_template_grounded_explanation`) for low latency, zero API cost, and zero hallucination risk. `POST /api/v1/explain` supports optional Gemini synthesis validated by `_validate_and_parse_xai_output` (Pydantic schema + allowed prerequisite/downstream graph sets), returning `source: "gemini" | "template"`.
+- **Adversarial verification:** `verify_v3_pipeline.py` and `test_v3_stateless.py` test malformed JSON, too-short outputs, invented prerequisites, and unverified downstream topics — **4/4 rejected (100%)** with valid payloads accepted.
 
 ### Negative / Trade-offs
 - Prompts must be strictly structured and validated with Pydantic schemas.

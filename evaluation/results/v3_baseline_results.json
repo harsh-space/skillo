@@ -1,0 +1,150 @@
+{
+  "version": "v3.0.0",
+  "provenance": {
+    "git_sha": "13469b5",
+    "embedding_backend": "sentence-transformers:all-MiniLM-L6-v2",
+    "python_version": "3.13.15",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "timestamp": "2026-12-27T16:28:17Z",
+    "thresholds": {
+      "dense_confidence": 0.21,
+      "dense_ambiguity_margin": 0.06,
+      "dense_match": 0.78,
+      "dense_partial": 0.48
+    },
+    "dataset_hashes": {
+      "goal_benchmark": "b8ab523a3e157d1d",
+      "skill_gap_benchmark": "cb332f8f2d171979",
+      "resource_ranking_benchmark": "c65839b625d15637"
+    }
+  },
+  "goal_classification": {
+    "total_dataset_cases": 40,
+    "supported_total": 30,
+    "supported_correct": 27,
+    "accuracy": 0.9,
+    "macro_precision": 0.9345,
+    "macro_recall": 0.925,
+    "macro_f1": 0.921,
+    "p50_latency_ms": 48.48,
+    "p95_latency_ms": 56.36,
+    "ambiguous_total": 4,
+    "ambiguous_detected": 3,
+    "out_of_scope_total": 6,
+    "out_of_scope_rejected": 4
+  },
+  "skill_gap_analysis": {
+    "tp": 10,
+    "fp": 0,
+    "tn": 4,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "p50_latency_ms": 48.52,
+    "partial_flagged": 8,
+    "partial_total": 10,
+    "partial_recall": 0.8,
+    "partial_observations": [
+      {
+        "required_skill": "SQL & Relational Databases",
+        "learner_skill": "PostgreSQL",
+        "similarity": 0.62,
+        "match_tier": "related_skill",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "REST APIs",
+        "learner_skill": "FastAPI",
+        "similarity": 0.62,
+        "match_tier": "related_skill",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "React",
+        "learner_skill": "JavaScript",
+        "similarity": 0.62,
+        "match_tier": "related_skill",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "Docker & Containers",
+        "learner_skill": "Kubernetes",
+        "similarity": 0.62,
+        "match_tier": "related_skill",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "LLM Applications & RAG Systems",
+        "learner_skill": "Deep Learning & PyTorch",
+        "similarity": 0.62,
+        "match_tier": "related_skill",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "Git & GitHub",
+        "learner_skill": "CI/CD Pipelines",
+        "similarity": 0.62,
+        "match_tier": "related_skill",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "TypeScript",
+        "learner_skill": "JavaScript",
+        "similarity": 0.62,
+        "match_tier": "related_skill",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "Authentication & JWT",
+        "learner_skill": "REST APIs",
+        "similarity": 0.383,
+        "match_tier": "gap",
+        "is_partial_match": false
+      },
+      {
+        "required_skill": "Kubernetes",
+        "learner_skill": "Docker & Containers",
+        "similarity": 0.631,
+        "match_tier": "partial_match",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "Data Analysis & Pandas",
+        "learner_skill": "Python (advanced)",
+        "similarity": 0.369,
+        "match_tier": "gap",
+        "is_partial_match": false
+      }
+    ]
+  },
+  "resource_ranking": {
+    "queries_evaluated": 8,
+    "mrr_at_3": 0.875,
+    "precision_at_1": 0.75
+  },
+  "roadmap_invariants": {
+    "is_dag": true,
+    "roles_checked": 6,
+    "total_violations": 0,
+    "invalid_catalog_urls": 0,
+    "missing_stage_or_hours": 0
+  },
+  "xai_grounding": {
+    "adversarial_total": 4,
+    "adversarial_rejected": 4,
+    "valid_accepted": true
+  },
+  "gates": {
+    "goal_accuracy_ge_0_90": true,
+    "goal_macro_f1_ge_0_90": true,
+    "skill_f1_ge_0_95": true,
+    "resource_mrr_at_3_ge_0_85": true,
+    "roadmap_zero_violations": true,
+    "roadmap_is_dag": true,
+    "catalog_100pct_valid_urls": true,
+    "roadmap_stages_and_hours_present": true,
+    "xai_100pct_adversarial_rejected": true
+  },
+  "all_gates_passed": true
+}

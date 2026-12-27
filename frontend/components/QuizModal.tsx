@@ -6,14 +6,14 @@ import { X, Award, AlertTriangle, CheckCircle, Flame, ArrowRight, Sparkles } fro
 import { RoadmapStep, sendFeedback } from '../lib/api';
 
 interface QuizModalProps {
-  learnerId: string;
+  steps: RoadmapStep[];
   step: RoadmapStep;
   isOpen: boolean;
   onClose: () => void;
   onFeedbackApplied: (result: any) => void;
 }
 
-export default function QuizModal({ learnerId, step, isOpen, onClose, onFeedbackApplied }: QuizModalProps) {
+export default function QuizModal({ steps, step, isOpen, onClose, onFeedbackApplied }: QuizModalProps) {
   const [mounted, setMounted] = useState(false);
   const [selectedScore, setSelectedScore] = useState<number>(40);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -28,7 +28,7 @@ export default function QuizModal({ learnerId, step, isOpen, onClose, onFeedback
   const handleScoreSubmit = async (score: number) => {
     setIsSubmitting(true);
     try {
-      const res = await sendFeedback(learnerId, step.step_id, 'quiz_score', score);
+      const res = await sendFeedback(steps, step.step_id, 'quiz_score', score);
       setFeedbackResult(res);
       onFeedbackApplied(res);
     } catch (err) {
@@ -41,7 +41,7 @@ export default function QuizModal({ learnerId, step, isOpen, onClose, onFeedback
   const handleMarkComplete = async () => {
     setIsSubmitting(true);
     try {
-      const res = await sendFeedback(learnerId, step.step_id, 'completed');
+      const res = await sendFeedback(steps, step.step_id, 'completed');
       setFeedbackResult(res);
       onFeedbackApplied(res);
     } catch (err) {

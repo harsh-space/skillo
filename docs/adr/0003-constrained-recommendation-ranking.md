@@ -1,7 +1,7 @@
 # ADR-0003: Constrained Multi-Factor Learning Resource Ranking
 
-- **Status**: Accepted
-- **Date**: 2026-09-17
+- **Status**: Accepted (Updated in v3.0.0)
+- **Date**: 2026-09-17 (updated 2026-12-27)
 - **Deciders**: Skillo AI Core Team
 
 ---
@@ -34,6 +34,12 @@ We implement a **constrained multi-factor scoring and ranking algorithm** (`serv
 - **100% Valid Resource URLs**: Guarantees zero 404 dead links or fabricated domains.
 - **Personalized Pacing**: Novices receive beginner-friendly interactive courses; experienced engineers transitioning disciplines receive high-density architectural documentation and codebases.
 - **Fast Execution**: Pure algebraic vector-matrix ranking executes in $< 10$ms on CPU.
+
+## Implementation Notes (v3.0.0)
+- **Dense ranking enabled in production:** `path_generator.py` invokes `rank_resources_for_skill(..., use_dense=True)` using cached resource embeddings via `embedding_service.get_cached_embeddings`.
+- **Explicit catalog metadata:** All 49 entries in `backend/app/data/seed_resources.json` now store explicit `difficulty` (`beginner` | `intermediate` | `advanced`) and `estimated_hours` (keyword heuristic retained only as fallback).
+- **Strict closed-catalog remedial fallback:** Removed the legacy `https://developer.mozilla.org` fallback URL in `feedback.py`. When no remedial resource exists in the catalog, the API returns `url=None` and `resource_status="unavailable"`.
+- **Verified MRR@3:** `0.875` (`P@1 = 0.750`) on `evaluation/datasets/resource_ranking_benchmark.json` (passes the `≥ 0.85` gate).
 
 ### Negative / Trade-offs
 - The catalog depth is bounded by curated seed resources. Adding new courses requires running the taxonomy ingestion pipeline rather than relying on dynamic web search during inference.

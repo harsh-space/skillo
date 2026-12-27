@@ -1,0 +1,66 @@
+[
+  {
+    "skill_id": "skill_python_basics",
+    "skill_name": "Python (basic)",
+    "gap_score": 0.1,
+    "prefer_remedial": false,
+    "preferred_type": "course",
+    "expected_top_resource_ids": ["res_py_basic_course"]
+  },
+  {
+    "skill_id": "skill_python_basics",
+    "skill_name": "Python (basic)",
+    "gap_score": 0.1,
+    "prefer_remedial": true,
+    "preferred_type": "course",
+    "expected_top_resource_ids": ["res_py_basic_remedial"]
+  },
+  {
+    "skill_id": "skill_python_advanced",
+    "skill_name": "Python (advanced)",
+    "gap_score": 0.6,
+    "prefer_remedial": false,
+    "preferred_type": "course",
+    "expected_top_resource_ids": ["res_py_adv_course"]
+  },
+  {
+    "skill_id": "skill_python_advanced",
+    "skill_name": "Python (advanced)",
+    "gap_score": 0.5,
+    "prefer_remedial": false,
+    "preferred_type": "project",
+    "expected_top_resource_ids": ["res_py_adv_proj"]
+  },
+  {
+    "skill_id": "skill_python_advanced",
+    "skill_name": "Python (advanced)",
+    "gap_score": 0.2,
+    "prefer_remedial": true,
+    "preferred_type": "course",
+    "expected_top_resource_ids": ["res_py_adv_remedial"]
+  },
+  {
+    "skill_id": "skill_sql",
+    "skill_name": "SQL & Relational Databases",
+    "gap_score": 0.2,
+    "prefer_remedial": false,
+    "preferred_type": "course",
+    "expected_top_resource_ids": ["res_sql_course"]
+  },
+  {
+    "skill_id": "skill_docker",
+    "skill_name": "Docker & Containers",
+    "gap_score": 0.2,
+    "prefer_remedial": false,
+    "preferred_type": "course",
+    "expected_top_resource_ids": ["res_docker_course"]
+  },
+  {
+    "skill_id": "skill_react",
+    "skill_name": "React",
+    "gap_score": 0.2,
+    "prefer_remedial": false,
+    "preferred_type": "course",
+    "expected_top_resource_ids": ["res_react_course"]
+  }
+]

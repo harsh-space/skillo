@@ -8,14 +8,14 @@ import httpx
 from pydantic import BaseModel, Field, ValidationError
 
 from app.services.db import db
-from app.models.schemas import GoalParseResponse
+from app.models.schemas import GoalParseResponse, CandidateRole
 from app.services.gap_analysis import get_embedding_model, _compute_cosine_similarity
 from app.services.embedding_service import encode_text, get_cached_embeddings, get_embedding_backend
 
 logger = logging.getLogger(__name__)
 
-DENSE_CONFIDENCE_THRESHOLD = 0.20
-DENSE_AMBIGUITY_MARGIN = 0.05
+DENSE_CONFIDENCE_THRESHOLD = 0.21
+DENSE_AMBIGUITY_MARGIN = 0.06
 
 
 class LLMGoalOutput(BaseModel):
@@ -136,28 +136,51 @@ def _dense_semantic_parse(
     best_idx = int(ranked_indices[0])
     best_sim = float(sims[best_idx])
     second_sim = float(sims[ranked_indices[1]]) if len(ranked_indices) > 1 else 0.0
-    is_ambiguous = len(ranked_indices) > 1 and (best_sim - second_sim) <= DENSE_AMBIGUITY_MARGIN
+    is_out_of_scope = best_sim < DENSE_CONFIDENCE_THRESHOLD
+    is_ambiguous = (not is_out_of_scope) and len(ranked_indices) > 1 and (best_sim - second_sim) <= DENSE_AMBIGUITY_MARGIN
+
+    candidates = [
+        CandidateRole(
+            role_id=roles[int(idx)]["role_id"],
+            name=roles[int(idx)]["name"],
+            score=round(float(sims[int(idx)]), 4),
+        )
+        for idx in ranked_indices[:3]
+    ]
 
     best_role = roles[best_idx]
     target_skill_names = [skill_map.get(sid, sid) for sid in best_role.get("required_skills", [])]
     backend_name = get_embedding_backend()
 
-    if best_sim < DENSE_CONFIDENCE_THRESHOLD:
-        intent = (
-            f"Extracted career objective: {best_role['name']} "
-            f"(low confidence, cosine: {best_sim:.2f})"
+    if is_out_of_scope:
+        return GoalParseResponse(
+            target_role=None,
+            target_role_id=None,
+            target_skills=[],
+            parsed_intent=(
+                f"Goal does not strongly match any supported career role "
+                f"(highest cosine: {best_sim:.2f})."
+            ),
+            confidence=round(best_sim, 4),
+            is_ambiguous=False,
+            status="out_of_scope",
+            candidate_roles=candidates,
+            model_used=backend_name,
         )
-    elif is_ambiguous:
+
+    if is_ambiguous:
         runner_up = roles[int(ranked_indices[1])]["name"]
         intent = (
-            f"Extracted career objective: {best_role['name']} "
-            f"(MiniLM cosine: {best_sim:.2f}; close match with {runner_up}: {second_sim:.2f})"
+            f"Ambiguous career goal — close match between {best_role['name']} "
+            f"({best_sim:.2f}) and {runner_up} ({second_sim:.2f}). Please choose one."
         )
+        status = "ambiguous"
     else:
         intent = (
             f"Extracted career objective: {best_role['name']} "
             f"(MiniLM cosine: {best_sim:.2f})"
         )
+        status = "matched"
 
     return GoalParseResponse(
         target_role=best_role["name"],
@@ -166,6 +189,8 @@ def _dense_semantic_parse(
         parsed_intent=intent,
         confidence=round(best_sim, 4),
         is_ambiguous=is_ambiguous,
+        status=status,
+        candidate_roles=candidates,
         model_used=backend_name,
     )
 

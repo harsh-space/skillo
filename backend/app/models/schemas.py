@@ -1,35 +1,26 @@
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 from pydantic import BaseModel, Field
 
 
-class LearnerProfileCreate(BaseModel):
-    learner_id: str
-    name: Optional[str] = "Learner"
-    current_skills: List[str] = Field(default_factory=list)
-    target_role_id: Optional[str] = None
-
-
-class LearnerProfileResponse(BaseModel):
-    learner_id: str
+class CandidateRole(BaseModel):
+    role_id: str
     name: str
-    current_skills: List[str]
-    target_role_id: Optional[str] = None
-    created_at: str
-    updated_at: str
+    score: float
 
 
 class GoalParseRequest(BaseModel):
-    learner_id: Optional[str] = None
-    goal_text: str
+    goal_text: str = Field(..., min_length=1)
 
 
 class GoalParseResponse(BaseModel):
-    target_role: str
-    target_role_id: str
-    target_skills: List[str]
+    target_role: Optional[str] = None
+    target_role_id: Optional[str] = None
+    target_skills: List[str] = Field(default_factory=list)
     parsed_intent: Optional[str] = None
     confidence: Optional[float] = None
     is_ambiguous: bool = False
+    status: Literal["matched", "ambiguous", "out_of_scope"] = "matched"
+    candidate_roles: List[CandidateRole] = Field(default_factory=list)
     model_used: Optional[str] = None
 
 
@@ -40,6 +31,8 @@ class ResourceInfo(BaseModel):
     type: str = "course"  # course | project | assessment
     is_remedial: bool = False
     resource_status: str = "verified"  # verified | unavailable
+    difficulty: Optional[Literal["beginner", "intermediate", "advanced"]] = None
+    estimated_hours: Optional[float] = None
 
 
 class RoadmapStep(BaseModel):
@@ -54,6 +47,8 @@ class RoadmapStep(BaseModel):
     is_remedial: bool = False
     prerequisites: List[str] = Field(default_factory=list)
     gap_score: float = 0.0
+    difficulty_stage: Literal["foundations", "core", "advanced", "remedial"] = "core"
+    estimated_hours: float = 4.0
 
 
 class GapSkillDetail(BaseModel):
@@ -62,7 +57,7 @@ class GapSkillDetail(BaseModel):
     similarity_score: float
     status: str  # missing | partial | matched
     closest_matched_skill: Optional[str] = None
-    match_tier: Optional[str] = None  # exact_or_alias | dense_semantic | partial_match | tfidf | gap
+    match_tier: Optional[str] = None  # exact_or_alias | related_skill | dense_semantic | partial_match | tfidf | gap
     is_partial_match: bool = False
 
 
@@ -74,75 +69,48 @@ class GapSummary(BaseModel):
 
 
 class RecommendRequest(BaseModel):
-    learner_id: str
-    force_regenerate: bool = False
+    target_role_id: Optional[str] = None
+    goal_text: Optional[str] = None
+    current_skills: List[str] = Field(default_factory=list)
+    preferred_type: Optional[str] = "course"
 
 
 class RoadmapResponse(BaseModel):
-    learner_id: str
     target_role: str
     target_role_id: str
     roadmap: List[RoadmapStep]
     gap_summary: GapSummary
+    total_estimated_hours: float = 0.0
+    model_backend: str = "unavailable"
+    taxonomy_version: str = "3.0.0"
+    pipeline_version: str = "3.0.0"
     updated_at: str
 
 
 class FeedbackRequest(BaseModel):
-    learner_id: str
+    steps: List[RoadmapStep]
     step_id: str
     event: str  # "quiz_score" | "completed" | "skipped"
     value: Optional[float] = None  # e.g., 40.0 for a quiz score
 
 
 class FeedbackResponse(BaseModel):
-    learner_id: str
     message: str
     adaptation_applied: str
     updated_roadmap: List[RoadmapStep]
+    newly_mastered_skill: Optional[str] = None
     gap_summary: Optional[GapSummary] = None
 
 
+class ExplainRequest(BaseModel):
+    step: RoadmapStep
+    target_role: str
+    all_steps: List[RoadmapStep] = Field(default_factory=list)
+
+
 class ExplanationResponse(BaseModel):
-    learner_id: str
     step_id: str
     skill_name: str
     explanation: str
     grounded_facts: Dict[str, Any]
-
-
-class UserSignupRequest(BaseModel):
-    name: str
-    email: str
-    password: str
-
-
-class UserLoginRequest(BaseModel):
-    email: str
-    password: str
-
-
-class UserResponse(BaseModel):
-    user_id: str
-    name: str
-    email: str
-    learner_id: str
-    token: str
-
-
-class RoadmapHistoryItem(BaseModel):
-    history_id: str
-    learner_id: str
-    target_role: str
-    target_role_id: str
-    created_at: str
-    updated_at: str
-    total_tasks: int
-    completed_tasks: int
-    progress_percentage: int
-    steps: List[RoadmapStep]
-    is_active: bool = False
-
-
-class ActivateHistoryRequest(BaseModel):
-    learner_id: str
-    history_id: str
+    source: str = "template"  # "gemini" | "template"
