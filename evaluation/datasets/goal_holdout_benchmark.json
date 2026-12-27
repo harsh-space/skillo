@@ -1,0 +1,52 @@
+[
+  {
+    "query": "I want to build scalable server endpoints and design PostgreSQL schemas",
+    "expected_role_id": "role_backend_developer",
+    "type": "clear"
+  },
+  {
+    "query": "I want to specialize in modern browser interfaces and CSS layouts",
+    "expected_role_id": "role_frontend_developer",
+    "type": "clear"
+  },
+  {
+    "query": "I want to build complete web products covering both React UI and Node APIs",
+    "expected_role_id": "role_fullstack_developer",
+    "type": "clear"
+  },
+  {
+    "query": "I want to automate cloud deployments with Kubernetes and CI/CD",
+    "expected_role_id": "role_devops_engineer",
+    "type": "clear"
+  },
+  {
+    "query": "I want to train statistical classifiers and deep neural networks in Python",
+    "expected_role_id": "role_ml_engineer",
+    "type": "clear"
+  },
+  {
+    "query": "I want to ship production LLM retrieval systems using vector databases",
+    "expected_role_id": "role_ai_engineer",
+    "type": "clear"
+  },
+  {
+    "query": "I want to transition into building reliable backend REST APIs with Docker",
+    "expected_role_id": "role_backend_developer",
+    "type": "context_rich"
+  },
+  {
+    "query": "I want to focus on RAG workflows and autonomous AI agents",
+    "expected_role_id": "role_ai_engineer",
+    "type": "short"
+  },
+  {
+    "query": "I want to become a licensed commercial airline pilot",
+    "expected_role_id": null,
+    "type": "out_of_scope"
+  },
+  {
+    "query": "I want to study culinary arts and open a bakery",
+    "expected_role_id": null,
+    "type": "out_of_scope"
+  }
+]

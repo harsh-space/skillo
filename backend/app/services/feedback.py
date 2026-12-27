@@ -48,12 +48,12 @@ def _validate_steps_against_taxonomy(steps: List[RoadmapStep]) -> None:
     """
     Reject malformed client-supplied roadmap steps:
       - Duplicate `step_id` entries
-      - Unknown `skill_id` values
+      - Unknown `skill_id` values or mismatched `skill_name`
       - Verified resources whose (resource_id, skill_id, url) tuple does not
         match a real entry in the curated catalog
       - Unavailable resources that carry a non-null URL
     """
-    valid_skill_ids = {s["skill_id"] for s in db.list_documents("skills")}
+    skills_by_id = {s["skill_id"]: s for s in db.list_documents("skills")}
     resources_by_id = {r["resource_id"]: r for r in db.list_documents("resources")}
     seen_step_ids = set()
 
@@ -65,10 +65,22 @@ def _validate_steps_against_taxonomy(steps: List[RoadmapStep]) -> None:
             )
         seen_step_ids.add(s.step_id)
 
-        if s.skill_id not in valid_skill_ids:
+        skill_doc = skills_by_id.get(s.skill_id)
+        if not skill_doc:
             raise HTTPException(
                 status_code=422,
                 detail=f"Unknown skill_id '{s.skill_id}' in submitted roadmap steps.",
+            )
+
+        canonical_name = str(skill_doc.get("name", ""))
+        allowed_names = {canonical_name, f"{canonical_name} (Refresher)"}
+        if s.skill_name not in allowed_names:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"skill_name '{s.skill_name}' does not match canonical skill "
+                    f"'{canonical_name}' for '{s.skill_id}'."
+                ),
             )
 
         if s.resource.resource_status == "unavailable":

@@ -1,13 +1,13 @@
 {
   "version": "v3.0.0",
   "provenance": {
-    "git_sha": "371d6ff",
+    "git_sha": "3ec1790",
     "embedding_backend": "sentence-transformers:all-MiniLM-L6-v2",
     "dense_embeddings_active": true,
     "fallback_active": false,
     "python_version": "3.13.15",
     "platform": "Windows-11-10.0.26300-SP0",
-    "timestamp": "2026-12-27T18:00:33Z",
+    "timestamp": "2026-12-27T18:17:25Z",
     "thresholds": {
       "dense_confidence": 0.21,
       "dense_ambiguity_margin": 0.06,
@@ -28,8 +28,8 @@
     "macro_precision": 0.9345,
     "macro_recall": 0.925,
     "macro_f1": 0.921,
-    "p50_latency_ms": 9.32,
-    "p95_latency_ms": 12.39,
+    "p50_latency_ms": 13.3,
+    "p95_latency_ms": 17.63,
     "ambiguous_total": 4,
     "ambiguous_detected": 3,
     "ambiguous_detection_rate": 0.75,
@@ -76,6 +76,14 @@
       }
     ]
   },
+  "goal_holdout": {
+    "note": "Independent held-out split NOT used for threshold tuning.",
+    "supported_correct": 7,
+    "supported_total": 8,
+    "supported_accuracy": 0.875,
+    "out_of_scope_rejected": 2,
+    "out_of_scope_total": 2
+  },
   "skill_gap_analysis": {
     "tp": 10,
     "fp": 0,
@@ -84,7 +92,7 @@
     "precision": 1.0,
     "recall": 1.0,
     "f1": 1.0,
-    "p50_latency_ms": 13.53,
+    "p50_latency_ms": 13.74,
     "partial_flagged": 8,
     "partial_total": 10,
     "partial_recall": 0.8,

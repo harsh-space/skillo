@@ -173,7 +173,9 @@ Recorded in [`evaluation/results/v3_baseline_results.json`](evaluation/results/v
 
 </div>
 
-> **Honest note on scope:** Goal benchmarks contain 40 total cases (30 supported, 4 ambiguous, 6 out-of-scope); skill-gap binary F1 is measured on 14 labeled pairs plus 10 partial-match pairs; resource MRR@3 is measured on 8 curated relevance queries. See [`docs/adr/`](docs/adr/) for architecture decision records.
+> **Operating modes:** Skillo runs in **dense mode** (`fastembed` ONNX in Docker or `sentence-transformers` locally) as its primary release configuration (`status: "healthy"` on `/health`). When no dense model is available, it degrades cleanly to **TF-IDF fallback mode** (`status: "degraded"`), which preserves explicit `ambiguous` / `out_of_scope` handling but has lower accuracy on paraphrased or cross-disciplinary goals. Scores from dense, TF-IDF, and token fallback modes are not directly comparable.
+
+> **Honest note on scope:** Goal benchmarks contain 40 total cases (30 supported, 4 ambiguous, 6 out-of-scope) plus a separate 10-case held-out split (`goal_holdout_benchmark.json`); skill-gap binary F1 is measured on 14 labeled pairs plus 10 partial-match pairs; resource MRR@3 is measured on 8 curated relevance queries. See [`docs/adr/`](docs/adr/) and [`docs/version-history.md`](docs/version-history.md).
 
 ---
 

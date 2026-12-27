@@ -210,3 +210,43 @@ def test_feedback_rejects_duplicate_step_ids_and_mismatched_resource():
         json={"steps": [mismatched], "step_id": mismatched["step_id"], "event": "completed"},
     )
     assert res_mis.status_code == 422
+
+    # Mismatched skill_name for valid skill_id
+    bad_name = json.loads(json.dumps(steps[0]))
+    bad_name["skill_name"] = "Completely Different Skill"
+    res_name = client.post(
+        "/api/v1/feedback",
+        json={"steps": [bad_name], "step_id": bad_name["step_id"], "event": "completed"},
+    )
+    assert res_name.status_code == 422
+
+
+def test_role_aliases_unique_and_valid():
+    from app.services.db import db
+
+    roles = db.list_documents("roles")
+    assert all(len(r.get("aliases", [])) > 0 for r in roles)
+    seen = {}
+    for r in roles:
+        for alias in r.get("aliases", []):
+            key = alias.lower().strip()
+            assert key not in seen, f"Duplicate alias '{alias}' in {seen[key]} and {r['role_id']}"
+            seen[key] = r["role_id"]
+
+
+def test_goal_and_recommend_contract_agree():
+    goal_query = "I want to become a licensed commercial airline pilot"
+    g_res = client.post("/api/v1/goal", json={"goal_text": goal_query})
+    assert g_res.status_code == 200
+    g_body = g_res.json()
+
+    r_res = client.post("/api/v1/recommend", json={"goal_text": goal_query})
+    if g_body["status"] == "out_of_scope":
+        assert r_res.status_code == 422
+        assert r_res.json()["detail"]["code"] == "GOAL_OUT_OF_SCOPE"
+    elif g_body["status"] == "ambiguous":
+        assert r_res.status_code == 409
+        assert r_res.json()["detail"]["code"] == "GOAL_AMBIGUOUS"
+    else:
+        assert r_res.status_code == 200
+        assert r_res.json()["target_role_id"] == g_body["target_role_id"]

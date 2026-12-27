@@ -5,6 +5,7 @@ const API_BASE = getApiBaseUrl();
 export type ApiErrorCode =
   | 'NETWORK_UNAVAILABLE'
   | 'BACKEND_TIMEOUT'
+  | 'REQUEST_CANCELLED'
   | 'NOT_FOUND'
   | 'CONFLICT'
   | 'GOAL_AMBIGUOUS'
@@ -34,15 +35,24 @@ interface RequestOptions extends RequestInit {
 async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
   const { timeoutMs = 25000, signal: callerSignal, ...fetchOptions } = options;
   const controller = new AbortController();
-  const onCallerAbort = () => controller.abort();
+  let timedOut = false;
+  let callerCancelled = false;
+  const onCallerAbort = () => {
+    callerCancelled = true;
+    controller.abort();
+  };
   if (callerSignal) {
     if (callerSignal.aborted) {
+      callerCancelled = true;
       controller.abort();
     } else {
       callerSignal.addEventListener('abort', onCallerAbort, { once: true });
     }
   }
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
 
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const url = `${API_BASE}${cleanEndpoint}`;
@@ -108,6 +118,9 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
   } catch (err: any) {
     if (err instanceof ApiError) throw err;
     if (err.name === 'AbortError') {
+      if (callerCancelled && !timedOut) {
+        throw new ApiError('Request was cancelled.', 0, 'REQUEST_CANCELLED');
+      }
       throw new ApiError(
         'Backend server request timed out. The server may be warming up — please try again.',
         408,

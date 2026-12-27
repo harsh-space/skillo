@@ -165,11 +165,17 @@ export function getActiveRoadmap(): SavedRoadmapEntry | null {
   return state.roadmaps.find((r) => r.id === state.activeId) || null;
 }
 
-export function saveRoadmap(
+export interface SaveRoadmapResult {
+  saved: boolean;
+  entry: SavedRoadmapEntry;
+  reason?: 'unsupported_schema_version' | 'quota_or_unavailable';
+}
+
+export function saveRoadmapResult(
   data: RoadmapData,
   goalText: string,
   currentSkills: string[]
-): SavedRoadmapEntry {
+): SaveRoadmapResult {
   const state = readState();
   const now = new Date().toISOString();
   const id = `rm_${data.target_role_id}_${Date.now()}`;
@@ -184,12 +190,22 @@ export function saveRoadmap(
   };
 
   if (state.readOnlyFutureVersion) {
-    return entry;
+    return { saved: false, entry, reason: 'unsupported_schema_version' };
   }
 
   const nextList = [entry, ...state.roadmaps].slice(0, MAX_SAVED_ROADMAPS);
-  writeState({ version: SCHEMA_VERSION, activeId: id, roadmaps: nextList });
-  return entry;
+  const ok = writeState({ version: SCHEMA_VERSION, activeId: id, roadmaps: nextList });
+  return ok
+    ? { saved: true, entry }
+    : { saved: false, entry, reason: 'quota_or_unavailable' };
+}
+
+export function saveRoadmap(
+  data: RoadmapData,
+  goalText: string,
+  currentSkills: string[]
+): SavedRoadmapEntry {
+  return saveRoadmapResult(data, goalText, currentSkills).entry;
 }
 
 export function updateSavedRoadmapSteps(

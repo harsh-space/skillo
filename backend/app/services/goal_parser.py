@@ -29,6 +29,12 @@ logger = logging.getLogger(__name__)
 #   - Enforces the SAME status contract (`matched` | `ambiguous` | `out_of_scope`).
 #   - Never silently defaults to Backend Developer when no meaningful match exists.
 # Re-calibrate whenever the role taxonomy or embedding model changes.
+# Score interpretation note:
+#   Scores produced by dense cosine similarity (`all-MiniLM-L6-v2`), TF-IDF +
+#   alias boosts (`fallback_tfidf`), and normalized token overlap (`fallback_token`)
+#   live on DIFFERENT scales and are NOT directly comparable across backends.
+_TFIDF_ROLE_CACHE: Dict[Any, List[Any]] = {}
+
 DENSE_CONFIDENCE_THRESHOLD = 0.21
 DENSE_AMBIGUITY_MARGIN = 0.06
 TFIDF_CONFIDENCE_THRESHOLD = 0.45
@@ -286,13 +292,10 @@ def _semantic_embed_parse(goal_text: str, roles: List[Dict[str, Any]], skills: L
     model = get_embedding_model()
     skill_map = {s["skill_id"]: s["name"] for s in skills}
 
-    alias_map = {
-        "role_ml_engineer": ["ml", "machine learning", "deep learning", "predictive model", "data science", "pytorch", "tensorflow"],
-        "role_ai_engineer": ["ai", "artificial intelligence", "genai", "generative ai", "llm", "rag", "agents", "langchain", "prompt engineering"],
-        "role_frontend_developer": ["frontend", "front-end", "front end", "ui", "ux", "ui/ux", "user interface", "user interfaces", "responsive", "react", "nextjs", "next.js", "css", "html", "javascript", "client-side"],
-        "role_backend_developer": ["backend", "back-end", "back end", "server", "fastapi", "django", "flask", "database", "sql", "orm", "rest api", "microservices"],
-        "role_devops_engineer": ["devops", "sre", "cloud", "infrastructure", "kubernetes", "k8s", "docker", "ci/cd", "pipeline", "aws", "terraform"],
-        "role_fullstack_developer": ["fullstack", "full stack", "full-stack", "mern", "end to end", "end-to-end"],
+    # Load role aliases directly from curated taxonomy (`seed_roles.json`)
+    alias_map: Dict[str, List[str]] = {
+        r.get("role_id", ""): [str(a).lower() for a in r.get("aliases", [])]
+        for r in roles
     }
 
     goal_lower = goal_text.lower()
@@ -306,18 +309,27 @@ def _semantic_embed_parse(goal_text: str, roles: List[Dict[str, Any]], skills: L
             else:
                 goal_vector = model.encode(focused_query)
 
-            scored_roles: List[tuple[float, Dict[str, Any]]] = []
+            # Build & cache TF-IDF role vectors once per taxonomy/model signature
+            role_texts = []
             for r in roles:
-                r_id = r.get("role_id", "")
                 role_skills = [skill_map.get(s_id, s_id) for s_id in r.get("required_skills", [])]
-                role_semantic_text = (
+                role_texts.append(
                     f"Career Role: {r['name']}. {r.get('description', '')} "
                     f"Core competencies and technical skills: {', '.join(role_skills)}."
                 )
+            cache_key = (id(model), tuple((r.get("role_id", ""), t) for r, t in zip(roles, role_texts)))
+            role_vectors = _TFIDF_ROLE_CACHE.get(cache_key)
+            if role_vectors is None:
                 if hasattr(model, "transform"):
-                    role_vector = model.transform([role_semantic_text])
+                    role_vectors = [model.transform([t]) for t in role_texts]
                 else:
-                    role_vector = model.encode(role_semantic_text)
+                    role_vectors = [model.encode(t) for t in role_texts]
+                _TFIDF_ROLE_CACHE.clear()
+                _TFIDF_ROLE_CACHE[cache_key] = role_vectors
+
+            scored_roles: List[tuple[float, Dict[str, Any]]] = []
+            for r, role_vector in zip(roles, role_vectors):
+                r_id = r.get("role_id", "")
                 sim = _compute_cosine_similarity(goal_vector, role_vector)
 
                 matched_role_specific = False

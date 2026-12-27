@@ -155,6 +155,35 @@ def eval_goals():
     }
 
 
+def eval_goal_holdout():
+    holdout_path = DATASETS_DIR / "goal_holdout_benchmark.json"
+    if not holdout_path.exists():
+        return None
+    dataset = json.load(open(holdout_path, encoding="utf-8"))
+    roles = db.list_documents("roles")
+    skills = db.list_documents("skills")
+
+    supported = [c for c in dataset if isinstance(c.get("expected_role_id"), str)]
+    oos = [c for c in dataset if c.get("expected_role_id") is None]
+
+    sup_correct = sum(
+        1 for c in supported
+        if _semantic_embed_parse(c["query"], roles, skills).target_role_id == c["expected_role_id"]
+    )
+    oos_rejected = sum(
+        1 for c in oos
+        if _semantic_embed_parse(c["query"], roles, skills).status == "out_of_scope"
+    )
+    return {
+        "note": "Independent held-out split NOT used for threshold tuning.",
+        "supported_correct": sup_correct,
+        "supported_total": len(supported),
+        "supported_accuracy": round(sup_correct / max(len(supported), 1), 4),
+        "out_of_scope_rejected": oos_rejected,
+        "out_of_scope_total": len(oos),
+    }
+
+
 def eval_skill_gaps():
     cases = json.load(open(DATASETS_DIR / "skill_gap_benchmark.json", encoding="utf-8"))
     roles = db.list_documents("roles")
@@ -349,6 +378,7 @@ def main():
     print("=" * 66)
 
     gc = eval_goals()
+    gh = eval_goal_holdout()
     sg = eval_skill_gaps()
     rr = eval_resource_ranking()
     rm = eval_roadmaps()
@@ -392,6 +422,7 @@ def main():
             },
         },
         "goal_classification": gc,
+        "goal_holdout": gh,
         "skill_gap_analysis": sg,
         "resource_ranking": rr,
         "roadmap_invariants": rm,
@@ -407,6 +438,8 @@ def main():
     print(f"\n  Goal (supported)    : {gc['supported_correct']}/{gc['supported_total']} ({gc['accuracy']*100:.1f}%) | Macro F1: {gc['macro_f1']:.3f} | P50: {gc['p50_latency_ms']}ms")
     print(f"  Goal (ambiguous)    : {gc['ambiguous_detected']}/{gc['ambiguous_total']} ({gc['ambiguous_detection_rate']*100:.0f}%)")
     print(f"  Goal (out-of-scope) : {gc['out_of_scope_rejected']}/{gc['out_of_scope_total']} ({gc['out_of_scope_rejection_rate']*100:.0f}%)")
+    if gh:
+        print(f"  Goal (holdout)      : {gh['supported_correct']}/{gh['supported_total']} ({gh['supported_accuracy']*100:.1f}%) supported | {gh['out_of_scope_rejected']}/{gh['out_of_scope_total']} OOS rejected")
     print(f"  Skill Gap (binary)  : P={sg['precision']:.3f} R={sg['recall']:.3f} F1={sg['f1']:.3f} | Partial: {sg['partial_flagged']}/{sg['partial_total']} ({sg['partial_recall']*100:.0f}%)")
     print(f"  Resource Ranking    : MRR@3={rr['mrr_at_3']:.3f} | P@1={rr['precision_at_1']:.3f} ({rr['queries_evaluated']} queries)")
     print(f"  Roadmaps & DAG      : DAG={rm['is_dag']} | {rm['total_violations']} violations | closure={rm['prerequisite_closure_violations']} | non-catalog URLs={rm['non_catalog_urls']} | missing stage/hrs={rm['missing_stage_or_hours']}")
