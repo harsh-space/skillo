@@ -1,5 +1,4 @@
-# Skillo  ![Release](https://img.shields.io/badge/release-v3.0.1-indigo) ![Architecture](https://img.shields.io/badge/architecture-stateless%20%2B%20localStorage-emerald)
-
+# Skillo ![Hackathon Project](https://img.shields.io/badge/type-Hackathon%20Project-orange) 
 ## A stateless, privacy-first career learning assistant that maps your skills, generates ordered prerequisite roadmaps, and adapts in real time — zero accounts required
 
 > Static learning roadmaps show everyone the same fixed checklist. Skillo reads your natural-language goal, identifies what you already know vs. what you are missing, orders every step by prerequisite dependencies with estimated study hours and difficulty stages, and adapts instantly to quiz scores. All roadmaps are saved **locally in your browser** — no login, no Firebase, no server-side user data.
