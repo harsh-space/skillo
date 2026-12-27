@@ -56,6 +56,7 @@ python evaluation/experiments/verify_v3_pipeline.py
 | `skill_f1_ge_0_95` | `≥ 0.95` | 14 binary skill-gap pairs (10 partial pairs tracked separately) |
 | `resource_mrr_at_3_ge_0_85` | `≥ 0.85` | 8 curated resource relevance queries (`MRR@3`) |
 | `roadmap_is_dag` | `True` | Full prerequisite graph is acyclic |
+| `roadmap_zero_violations` | `0` violations | Zero duplicate skills, unknown skill IDs, or DAG/closure violations across all 6 roles |
 | `roadmap_prerequisite_closure_valid` | `0` violations | Recursive prerequisite closure and ordering across all 6 roles |
 | `catalog_url_membership_100pct` | `0` violations | Non-null URLs belong to `seed_resources.json` (not a live HTTP check) |
 | `roadmap_stages_and_hours_present` | `0` missing | Every step carries `difficulty_stage` and `estimated_hours > 0` |

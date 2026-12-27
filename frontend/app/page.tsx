@@ -9,7 +9,7 @@ import {
   SavedRoadmapEntry,
   getActiveRoadmap,
   saveRoadmapResult,
-  updateSavedRoadmapSteps,
+  updateSavedRoadmapStepsResult,
 } from '../lib/localStorage';
 import { RoadmapData, RoadmapStep } from '../lib/api';
 import { History, AlertTriangle } from 'lucide-react';
@@ -50,6 +50,7 @@ export default function Home() {
 
   const handleSelectSavedEntry = (entry: SavedRoadmapEntry) => {
     setActiveEntry(entry);
+    setStorageWarning(null);
     setCurrentStep('dashboard');
   };
 
@@ -58,37 +59,27 @@ export default function Home() {
     newlyMasteredSkill?: string | null
   ) => {
     if (!activeEntry) return;
-    const updated = updateSavedRoadmapSteps(activeEntry.id, updatedSteps, newlyMasteredSkill);
-    if (updated) {
-      setActiveEntry(updated);
-      return;
+    const result = updateSavedRoadmapStepsResult(
+      activeEntry.id,
+      updatedSteps,
+      newlyMasteredSkill,
+      activeEntry
+    );
+    if (!result) return;
+    setActiveEntry(result.updated);
+    if (!result.saved) {
+      setStorageWarning(
+        result.reason === 'unsupported_schema_version'
+          ? 'Progress is active for this session only because existing browser data uses a newer schema version.'
+          : 'Progress is updated for this session, but could not be saved to browser storage.'
+      );
+    } else {
+      setStorageWarning(null);
     }
-
-    // Keep session-only (unsaved) roadmaps fully interactive when storage is unavailable or read-only.
-    const now = new Date().toISOString();
-    setActiveEntry((prev) => {
-      if (!prev) return prev;
-      const nextSkills =
-        newlyMasteredSkill && !prev.current_skills.includes(newlyMasteredSkill)
-          ? [...prev.current_skills, newlyMasteredSkill]
-          : prev.current_skills;
-      return {
-        ...prev,
-        current_skills: nextSkills,
-        data: {
-          ...prev.data,
-          roadmap: updatedSteps,
-          total_estimated_hours: Number(
-            updatedSteps.reduce((acc, s) => acc + (s.estimated_hours || 0), 0).toFixed(1)
-          ),
-          updated_at: now,
-        },
-        updated_at: now,
-      };
-    });
   };
 
   const handleReset = () => {
+    setStorageWarning(null);
     setCurrentStep('onboarding');
   };
 
@@ -190,7 +181,7 @@ export default function Home() {
             <span className="text-[#e07b53]">&lt;/</span>skillo
             <span className="text-[#e07b53]">&gt;</span> · Stateless career roadmap engine
           </span>
-          <span>Zero accounts · Saved privately in your browser</span>
+          <span>Zero accounts · Saved in browser storage (session-only if unavailable)</span>
         </div>
       </footer>
 
@@ -201,6 +192,7 @@ export default function Home() {
         activeEntryId={activeEntry?.id || null}
         onSelectEntry={handleSelectSavedEntry}
         onNewRoadmap={() => {
+          setStorageWarning(null);
           setCurrentStep('onboarding');
         }}
       />

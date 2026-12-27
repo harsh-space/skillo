@@ -164,22 +164,17 @@ export default function HistoryDrawer({
               return (
                 <div
                   key={entry.id}
-                  onClick={() => handleSelect(entry)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleSelect(entry);
-                    }
-                  }}
-                  className={`group w-full p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                  className={`group w-full p-1.5 rounded-2xl border transition-all flex items-center justify-between gap-1 ${
                     isActive
                       ? 'bg-[rgba(224,123,83,0.1)] border-[rgba(224,123,83,0.4)]'
                       : 'bg-[#1a1613]/70 border-[rgba(255,242,232,0.07)] hover:bg-[#221d19] hover:border-[rgba(255,242,232,0.16)]'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => handleSelect(entry)}
+                    className="flex items-center gap-2.5 min-w-0 flex-1 p-1.5 rounded-xl text-left cursor-pointer"
+                  >
                     <div
                       className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
                         isActive
@@ -212,9 +207,9 @@ export default function HistoryDrawer({
                         <span>{formattedDate}</span>
                       </div>
                     </div>
-                  </div>
+                  </button>
 
-                  <div className="flex items-center gap-0.5">
+                  <div className="flex items-center gap-0.5 pr-1 shrink-0">
                     <button
                       type="button"
                       onClick={(e) => handleDelete(e, entry.id, isActive)}
@@ -224,7 +219,7 @@ export default function HistoryDrawer({
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
-                    <ChevronRight className="w-3.5 h-3.5 text-[#6e655d] group-hover:text-[#cfc7bd]" />
+                    <ChevronRight className="w-3.5 h-3.5 text-[#6e655d] group-hover:text-[#cfc7bd]" aria-hidden="true" />
                   </div>
                 </div>
               );

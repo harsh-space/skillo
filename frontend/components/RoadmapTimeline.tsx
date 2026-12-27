@@ -109,33 +109,28 @@ export default function RoadmapTimeline({
                 }`}
               >
                 {/* Header */}
-                <div
-                  onClick={() => toggleCollapse(stepKey)}
-                  className="flex flex-wrap items-center justify-between gap-3 cursor-pointer select-none"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleCollapse(stepKey)}
+                    aria-expanded={!isCollapsed}
+                    aria-controls={`step-details-${stepKey}`}
+                    className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer rounded-lg py-0.5"
+                  >
                     <span className="font-mono text-[11px] text-[#e07b53] shrink-0">
                       {String(step.step).padStart(2, '0')} / {String(roadmap.length).padStart(2, '0')}
                     </span>
-                    <h3 className="text-[15px] sm:text-base font-medium text-[#f5f1ec] group-hover:text-white transition-colors truncate">
+                    <span className="text-[15px] sm:text-base font-medium text-[#f5f1ec] group-hover:text-white transition-colors truncate">
                       {step.skill_name}
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleCollapse(stepKey);
-                      }}
-                      className="p-1 rounded-full text-[#8d837a] hover:text-[#f5f1ec] hover:bg-[#2a2420] transition-colors shrink-0"
-                      aria-label={isCollapsed ? 'Expand step details' : 'Collapse step details'}
-                    >
+                    </span>
+                    <span className="p-1 rounded-full text-[#8d837a] group-hover:text-[#f5f1ec] transition-colors shrink-0">
                       {isCollapsed ? (
                         <ChevronDown className="w-4 h-4" />
                       ) : (
                         <ChevronUp className="w-4 h-4" />
                       )}
-                    </button>
-                  </div>
+                    </span>
+                  </button>
 
                   <div className="flex items-center gap-2 shrink-0">
                     {isRemedial && (
@@ -177,7 +172,10 @@ export default function RoadmapTimeline({
 
                 {/* Expanded Details */}
                 {!isCollapsed && (
-                  <div className="mt-4 pt-4 border-t border-[rgba(255,242,232,0.07)] space-y-3.5">
+                  <div
+                    id={`step-details-${stepKey}`}
+                    className="mt-4 pt-4 border-t border-[rgba(255,242,232,0.07)] space-y-3.5"
+                  >
                     {step.prerequisites && step.prerequisites.length > 0 && (
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-[11px] text-[#8d837a] mr-1">Requires:</span>

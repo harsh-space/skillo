@@ -100,17 +100,37 @@ export default function OrbitBackground({ isDashboard = false }: OrbitBackground
         }
       }
 
-      if (!prefersReduced) {
+      if (!prefersReduced && !document.hidden) {
+        rafId = requestAnimationFrame(drawFrame);
+      }
+    };
+
+    const handleResize = () => {
+      resize();
+      if (prefersReduced || document.hidden) {
+        drawFrame(0);
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!prefersReduced && !rafId) {
         rafId = requestAnimationFrame(drawFrame);
       }
     };
 
     resize();
     drawFrame(0);
-    window.addEventListener('resize', resize);
+    window.addEventListener('resize', handleResize);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
-      window.removeEventListener('resize', resize);
+      window.removeEventListener('resize', handleResize);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (rafId) cancelAnimationFrame(rafId);
     };
   }, [isDashboard]);

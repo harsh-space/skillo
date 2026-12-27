@@ -40,10 +40,13 @@ DENSE_AMBIGUITY_MARGIN = 0.06
 
 # Fallback scoring constants (separate scale from dense cosine similarity):
 #   - True role name / alias match provides strong role evidence.
-#   - Technology keywords provide capped supporting evidence so broad terms
-#     (e.g., 'sql', 'docker', 'pipeline') cannot override actual career intent.
-TFIDF_CONFIDENCE_THRESHOLD = 0.45
-TFIDF_AMBIGUITY_MARGIN = 0.08
+#   - Technology keywords provide capped supporting evidence; a keyword hit
+#     only counts as role-specific when raw char-ngram TF-IDF similarity also
+#     exceeds `TFIDF_RAW_SUPPORT_THRESHOLD` (preventing 'history and sql' from
+#     matching Backend Developer while preserving real paraphrased descriptions).
+TFIDF_CONFIDENCE_THRESHOLD = 0.16
+TFIDF_RAW_SUPPORT_THRESHOLD = 0.11
+TFIDF_AMBIGUITY_MARGIN = 0.06
 TFIDF_ROLE_TITLE_BOOST = 0.40
 TFIDF_ALIAS_BOOST = 0.35
 TFIDF_KEYWORD_BOOST = 0.14
@@ -348,7 +351,8 @@ def _semantic_embed_parse(goal_text: str, roles: List[Dict[str, Any]], skills: L
             scored_roles: List[tuple[float, Dict[str, Any]]] = []
             for r, role_vector in zip(roles, role_vectors):
                 r_id = r.get("role_id", "")
-                sim = _compute_cosine_similarity(goal_vector, role_vector)
+                raw_sim = _compute_cosine_similarity(goal_vector, role_vector)
+                sim = raw_sim
 
                 matched_role_specific = False
                 if r["name"].lower() in goal_lower:
@@ -365,8 +369,9 @@ def _semantic_embed_parse(goal_text: str, roles: List[Dict[str, Any]], skills: L
                             sim += TFIDF_ALIAS_BOOST
                             matched_role_specific = True
 
-                # Capped supporting evidence for technology keywords: a single broad
-                # tool cannot bypass the threshold or dominate a true role synonym.
+                # Capped supporting evidence for technology keywords: only counts as
+                # role-specific when paired with sufficient domain text similarity
+                # or multiple distinct keyword hits for the role.
                 kw_hits = 0
                 for kw in keyword_map.get(r_id, []):
                     if " " in kw or "-" in kw or "/" in kw:
@@ -377,11 +382,11 @@ def _semantic_embed_parse(goal_text: str, roles: List[Dict[str, Any]], skills: L
                             kw_hits += 1
                 if kw_hits > 0:
                     sim += min(TFIDF_KEYWORD_CAP, kw_hits * TFIDF_KEYWORD_BOOST)
-                    if kw_hits >= 2:
+                    if kw_hits >= 2 or raw_sim >= TFIDF_RAW_SUPPORT_THRESHOLD:
                         matched_role_specific = True
 
                 sim = max(0.0, min(sim, 1.0))
-                if not matched_role_specific and sim < TFIDF_CONFIDENCE_THRESHOLD:
+                if not matched_role_specific and raw_sim < TFIDF_CONFIDENCE_THRESHOLD:
                     sim = 0.0
                 scored_roles.append((sim, r))
 

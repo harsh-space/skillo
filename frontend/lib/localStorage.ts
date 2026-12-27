@@ -171,6 +171,39 @@ export interface SaveRoadmapResult {
   reason?: 'unsupported_schema_version' | 'quota_or_unavailable';
 }
 
+export interface UpdateRoadmapResult {
+  updated: SavedRoadmapEntry;
+  saved: boolean;
+  reason?: 'unsupported_schema_version' | 'quota_or_unavailable' | 'not_found';
+}
+
+/** Pure helper: returns a new entry with updated steps, mastered skills, and total hours. */
+export function applyRoadmapStepsUpdate(
+  existing: SavedRoadmapEntry,
+  updatedSteps: RoadmapStep[],
+  newlyMasteredSkill?: string | null
+): SavedRoadmapEntry {
+  const now = new Date().toISOString();
+  const nextSkills =
+    newlyMasteredSkill && !existing.current_skills.includes(newlyMasteredSkill)
+      ? [...existing.current_skills, newlyMasteredSkill]
+      : existing.current_skills;
+
+  return {
+    ...existing,
+    current_skills: nextSkills,
+    data: {
+      ...existing.data,
+      roadmap: updatedSteps,
+      total_estimated_hours: Number(
+        updatedSteps.reduce((acc, s) => acc + (s.estimated_hours || 0), 0).toFixed(1)
+      ),
+      updated_at: now,
+    },
+    updated_at: now,
+  };
+}
+
 export function saveRoadmapResult(
   data: RoadmapData,
   goalText: string,
@@ -213,34 +246,42 @@ export function updateSavedRoadmapSteps(
   updatedSteps: RoadmapStep[],
   newlyMasteredSkill?: string | null
 ): SavedRoadmapEntry | null {
+  const res = updateSavedRoadmapStepsResult(id, updatedSteps, newlyMasteredSkill);
+  return res && res.saved ? res.updated : null;
+}
+
+export function updateSavedRoadmapStepsResult(
+  id: string,
+  updatedSteps: RoadmapStep[],
+  newlyMasteredSkill?: string | null,
+  fallbackEntry?: SavedRoadmapEntry
+): UpdateRoadmapResult | null {
   const state = readState();
-  if (state.readOnlyFutureVersion) return null;
+  if (state.readOnlyFutureVersion) {
+    if (!fallbackEntry) return null;
+    return {
+      updated: applyRoadmapStepsUpdate(fallbackEntry, updatedSteps, newlyMasteredSkill),
+      saved: false,
+      reason: 'unsupported_schema_version',
+    };
+  }
+
   const idx = state.roadmaps.findIndex((r) => r.id === id);
-  if (idx === -1) return null;
+  if (idx === -1) {
+    if (!fallbackEntry) return null;
+    return {
+      updated: applyRoadmapStepsUpdate(fallbackEntry, updatedSteps, newlyMasteredSkill),
+      saved: false,
+      reason: 'not_found',
+    };
+  }
 
-  const existing = state.roadmaps[idx];
-  const nextSkills =
-    newlyMasteredSkill && !existing.current_skills.includes(newlyMasteredSkill)
-      ? [...existing.current_skills, newlyMasteredSkill]
-      : existing.current_skills;
-
-  const updated: SavedRoadmapEntry = {
-    ...existing,
-    current_skills: nextSkills,
-    data: {
-      ...existing.data,
-      roadmap: updatedSteps,
-      total_estimated_hours: Number(
-        updatedSteps.reduce((acc, s) => acc + (s.estimated_hours || 0), 0).toFixed(1)
-      ),
-      updated_at: new Date().toISOString(),
-    },
-    updated_at: new Date().toISOString(),
-  };
-
+  const updated = applyRoadmapStepsUpdate(state.roadmaps[idx], updatedSteps, newlyMasteredSkill);
   state.roadmaps[idx] = updated;
-  writeState(state);
-  return updated;
+  const saved = writeState(state);
+  return saved
+    ? { updated, saved: true }
+    : { updated, saved: false, reason: 'quota_or_unavailable' };
 }
 
 export function setActiveRoadmap(id: string): SavedRoadmapEntry | null {
