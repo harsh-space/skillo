@@ -166,5 +166,110 @@
     "learner_skill": "SQL & Relational Databases",
     "expected_relationship": "GAP",
     "note": "SQL and vector DBs are fundamentally different paradigms"
+  },
+  {
+    "required_skill": "Kubernetes",
+    "required_skill_id": "skill_kubernetes",
+    "learner_skill": "k8s",
+    "expected_relationship": "MATCH",
+    "note": "Domain alias shorthand"
+  },
+  {
+    "required_skill": "JavaScript",
+    "required_skill_id": "skill_javascript",
+    "learner_skill": "js",
+    "expected_relationship": "MATCH",
+    "note": "Domain alias shorthand"
+  },
+  {
+    "required_skill": "TypeScript",
+    "required_skill_id": "skill_typescript",
+    "learner_skill": "ts",
+    "expected_relationship": "MATCH",
+    "note": "Domain alias shorthand"
+  },
+  {
+    "required_skill": "Docker & Containers",
+    "required_skill_id": "skill_docker",
+    "learner_skill": "docker",
+    "expected_relationship": "MATCH",
+    "note": "Domain alias shorthand"
+  },
+  {
+    "required_skill": "CI/CD Pipelines",
+    "required_skill_id": "skill_cicd",
+    "learner_skill": "cicd",
+    "expected_relationship": "MATCH",
+    "note": "Domain alias shorthand"
+  },
+  {
+    "required_skill": "Authentication & JWT",
+    "required_skill_id": "skill_auth",
+    "learner_skill": "jwt",
+    "expected_relationship": "MATCH",
+    "note": "Domain alias shorthand"
+  },
+  {
+    "required_skill": "Python (basic)",
+    "required_skill_id": "skill_python_basics",
+    "learner_skill": "py",
+    "expected_relationship": "MATCH",
+    "note": "Domain alias shorthand"
+  },
+  {
+    "required_skill": "React",
+    "required_skill_id": "skill_react",
+    "learner_skill": "Docker & Containers",
+    "expected_relationship": "GAP",
+    "note": "Unrelated frontend vs containerization skill"
+  },
+  {
+    "required_skill": "CSS",
+    "required_skill_id": "skill_css",
+    "learner_skill": "Kubernetes",
+    "expected_relationship": "GAP",
+    "note": "Unrelated styling vs orchestration skill"
+  },
+  {
+    "required_skill": "Deep Learning & PyTorch",
+    "required_skill_id": "skill_deep_learning",
+    "learner_skill": "HTML",
+    "expected_relationship": "GAP",
+    "note": "Unrelated markup vs deep learning skill"
+  },
+  {
+    "required_skill": "SQL & Relational Databases",
+    "required_skill_id": "skill_sql",
+    "learner_skill": "CSS",
+    "expected_relationship": "GAP",
+    "note": "Unrelated database vs styling skill"
+  },
+  {
+    "required_skill": "REST APIs",
+    "required_skill_id": "skill_rest_apis",
+    "learner_skill": "Machine Learning Fundamentals",
+    "expected_relationship": "GAP",
+    "note": "Unrelated API vs ML fundamentals skill"
+  },
+  {
+    "required_skill": "Git & GitHub",
+    "required_skill_id": "skill_git",
+    "learner_skill": "Vector Databases & Embeddings",
+    "expected_relationship": "GAP",
+    "note": "Unrelated VCS vs vector DB skill"
+  },
+  {
+    "required_skill": "Next.js",
+    "required_skill_id": "skill_nextjs",
+    "learner_skill": "React",
+    "expected_relationship": "PARTIAL_MATCH",
+    "note": "React is foundational to Next.js"
+  },
+  {
+    "required_skill": "Deep Learning & PyTorch",
+    "required_skill_id": "skill_deep_learning",
+    "learner_skill": "Machine Learning Fundamentals",
+    "expected_relationship": "PARTIAL_MATCH",
+    "note": "ML fundamentals transfer partially to deep learning"
   }
 ]

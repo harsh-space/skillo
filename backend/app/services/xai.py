@@ -20,10 +20,16 @@ def _validate_and_parse_xai_output(
     raw_text: str,
     allowed_prereqs: List[str],
     allowed_downstream: List[str],
+    current_skill_name: Optional[str] = None,
+    taxonomy_skill_names: Optional[List[str]] = None,
 ) -> Optional[str]:
     """
     Validates LLM explanation JSON against Pydantic schema and DAG graph facts.
-    Rejects outputs that contain unverified prerequisites or downstream topics.
+    Rejects:
+      - Malformed JSON or schema violations
+      - Unverified entries in `referenced_prerequisites` / `referenced_downstream`
+      - Ungrounded taxonomy skill names mentioned inside the explanation prose
+        when `taxonomy_skill_names` is supplied.
     """
     cleaned = raw_text.strip()
     cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
@@ -53,6 +59,36 @@ def _validate_and_parse_xai_output(
                 downstream,
             )
             return None
+
+    # Prose-level grounding check: reject mentions of taxonomy skills (or their
+    # distinctive head terms before '&' / '(') not allowed for this node.
+    if taxonomy_skill_names:
+        allowed_all = set()
+        for name in list(allowed_pre_norm) + list(allowed_down_norm) + ([current_skill_name.lower().strip()] if current_skill_name else []):
+            allowed_all.add(name)
+            for part in re.split(r"[&(/]", name):
+                seg = part.strip(" )")
+                if len(seg) >= 4:
+                    allowed_all.add(seg)
+
+        prose_lower = validated.explanation.lower()
+        for sk in taxonomy_skill_names:
+            sk_norm = sk.lower().strip()
+            candidates = {sk_norm}
+            for part in re.split(r"[&(/]", sk_norm):
+                seg = part.strip(" )")
+                if len(seg) >= 5 and seg not in ("basic", "advanced", "basics", "cloud", "testing", "security", "systems", "models", "design", "github", "python", "basics"):
+                    candidates.add(seg)
+            for cand in candidates:
+                if cand in allowed_all or len(cand) < 4:
+                    continue
+                if re.search(r"\b" + re.escape(cand) + r"\b", prose_lower):
+                    logger.warning(
+                        "[XAI Service] Rejected LLM prose mentioning ungrounded taxonomy skill '%s' (matched '%s').",
+                        sk,
+                        cand,
+                    )
+                    return None
 
     return validated.explanation.strip()
 
@@ -152,10 +188,14 @@ Rules:
                         model=model_name,
                         contents=prompt,
                     )
+                    from app.services.db import db
+                    all_skill_names = [s["name"] for s in db.list_documents("skills")]
                     validated_text = _validate_and_parse_xai_output(
                         response.text or "",
                         relevant_prereqs,
                         downstream_names,
+                        current_skill_name=step.skill_name,
+                        taxonomy_skill_names=all_skill_names,
                     )
                     if validated_text:
                         return validated_text, "gemini"

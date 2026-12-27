@@ -1,13 +1,13 @@
 {
-  "version": "v3.0.1",
+  "version": "v3.1.0",
   "provenance": {
-    "git_sha": "48c03fa",
+    "git_sha": "a758cf6",
     "embedding_backend": "sentence-transformers:all-MiniLM-L6-v2",
     "dense_embeddings_active": true,
     "fallback_active": false,
     "python_version": "3.13.15",
     "platform": "Windows-11-10.0.26300-SP0",
-    "timestamp": "2026-12-27T20:13:55Z",
+    "timestamp": "2026-12-27T21:13:05Z",
     "thresholds": {
       "dense_confidence": 0.21,
       "dense_ambiguity_margin": 0.06,
@@ -15,10 +15,12 @@
       "dense_partial": 0.48
     },
     "dataset_hashes": {
-      "goal_benchmark": "67227a1cc57d27b1dabd215f8328200f36fd9e24d48cbcc00e2be57251d7a81f",
+      "goal_benchmark": "d31847c6f01d247f814b4b4f3897e94d14412a8344ca6913131934d1e56b234a",
       "goal_holdout_benchmark": "05dbebe0032969f8b54d552a0519bbd0794d680047e5c4c5c02582b5692c5ed9",
-      "skill_gap_benchmark": "78ab74632fed8421d34188aef9d651205c24695d4e5d4f2057e475fc56f495c4",
-      "resource_ranking_benchmark": "c65839b625d156374ba4c0831162adf89db2a0c87bb3cdaa8a4fef433730abe9"
+      "failure_cases": "32de6618db27ae8e3528cdb86a0413c848207eed35770f0a120f2832f38ffb3e",
+      "skill_gap_benchmark": "b80c4de593db7fd7f724f27f46209a53f997ea7dbf273e961cc118518646cd3d",
+      "resource_ranking_benchmark": "6a58d391bed71f4c10bb11b4280d6767c71e605aa645260a3975638d127f89d7",
+      "xai_adversarial_benchmark": "c72f7254a7baef53377f934827d33dd9078dfc2e990719e519ccdc2f9e1c0d8f"
     },
     "taxonomy_hashes": {
       "seed_roles": "679c7dc8775f0733d9af58b866c0320850cea230060a55be26f8eddc6db106b3",
@@ -28,21 +30,21 @@
     }
   },
   "goal_classification": {
-    "total_dataset_cases": 40,
-    "supported_total": 30,
-    "supported_correct": 27,
-    "accuracy": 0.9,
-    "macro_precision": 0.9345,
-    "macro_recall": 0.925,
-    "macro_f1": 0.921,
-    "p50_latency_ms": 23.35,
-    "p95_latency_ms": 51.17,
+    "total_dataset_cases": 52,
+    "supported_total": 40,
+    "supported_correct": 37,
+    "accuracy": 0.925,
+    "macro_precision": 0.9514,
+    "macro_recall": 0.9444,
+    "macro_f1": 0.9434,
+    "p50_latency_ms": 9.7,
+    "p95_latency_ms": 14.24,
     "ambiguous_total": 4,
     "ambiguous_detected": 3,
     "ambiguous_detection_rate": 0.75,
-    "out_of_scope_total": 6,
-    "out_of_scope_rejected": 4,
-    "out_of_scope_rejection_rate": 0.6667,
+    "out_of_scope_total": 8,
+    "out_of_scope_rejected": 5,
+    "out_of_scope_rejection_rate": 0.625,
     "supported_failures": [
       {
         "query": "mchine lerning engineerng",
@@ -80,6 +82,11 @@
         "query": "I want to work as a mobile developer for iOS and Android apps",
         "predicted": "role_frontend_developer",
         "confidence": 0.4003
+      },
+      {
+        "query": "I want to become a professional graphic designer for print magazines",
+        "predicted": "role_ml_engineer",
+        "confidence": 0.258
       }
     ]
   },
@@ -102,18 +109,101 @@
     ],
     "out_of_scope_failures": []
   },
+  "failure_cases": {
+    "total": 27,
+    "passed": 21,
+    "pass_rate": 0.7778,
+    "failures": [
+      {
+        "type": "out_of_scope",
+        "query": "I want to become a data engineer building ETL pipelines and Kafka streams",
+        "expected": null,
+        "predicted": "role_devops_engineer",
+        "status": "matched"
+      },
+      {
+        "type": "typo",
+        "query": "mchine lerning engneer",
+        "expected": "role_ml_engineer",
+        "predicted": null,
+        "status": "out_of_scope"
+      },
+      {
+        "type": "synonym",
+        "query": "I want to build web apps using containerization, microservices, and automation pipelines",
+        "expected": "role_devops_engineer",
+        "predicted": "role_fullstack_developer",
+        "status": "ambiguous"
+      },
+      {
+        "type": "synonym",
+        "query": "I want to work with neural networks and statistical modeling",
+        "expected": "role_ml_engineer",
+        "predicted": null,
+        "status": "out_of_scope"
+      },
+      {
+        "type": "experience_context",
+        "query": "i know a c++, javascript, redis,node.js, and basic ML. i want to learn about LLM and how deployment happens for LLMs in real world",
+        "expected": "role_ai_engineer",
+        "predicted": "role_backend_developer",
+        "status": "ambiguous"
+      },
+      {
+        "type": "synonym",
+        "query": "i want to know how enterprise level applications are deployed",
+        "expected": "role_devops_engineer",
+        "predicted": "role_backend_developer",
+        "status": "matched"
+      }
+    ]
+  },
   "skill_gap_analysis": {
-    "tp": 10,
+    "binary_total": 27,
+    "tp": 17,
     "fp": 0,
-    "tn": 4,
+    "tn": 10,
     "fn": 0,
     "precision": 1.0,
     "recall": 1.0,
     "f1": 1.0,
-    "p50_latency_ms": 17.23,
-    "partial_flagged": 8,
-    "partial_total": 10,
-    "partial_recall": 0.8,
+    "p50_latency_ms": 13.36,
+    "partial_flagged": 10,
+    "partial_total": 12,
+    "partial_recall": 0.8333,
+    "tier_breakdown": {
+      "exact_or_alias": 17,
+      "partial_match": 3,
+      "gap": 11,
+      "related_skill": 8
+    },
+    "partial_threshold_sweep": [
+      {
+        "partial_threshold": 0.4,
+        "partial_flagged": 10,
+        "partial_recall": 0.8333
+      },
+      {
+        "partial_threshold": 0.44,
+        "partial_flagged": 10,
+        "partial_recall": 0.8333
+      },
+      {
+        "partial_threshold": 0.48,
+        "partial_flagged": 10,
+        "partial_recall": 0.8333
+      },
+      {
+        "partial_threshold": 0.52,
+        "partial_flagged": 9,
+        "partial_recall": 0.75
+      },
+      {
+        "partial_threshold": 0.56,
+        "partial_flagged": 9,
+        "partial_recall": 0.75
+      }
+    ],
     "partial_observations": [
       {
         "required_skill": "SQL & Relational Databases",
@@ -184,13 +274,27 @@
         "similarity": 0.369,
         "match_tier": "gap",
         "is_partial_match": false
+      },
+      {
+        "required_skill": "Next.js",
+        "learner_skill": "React",
+        "similarity": 0.62,
+        "match_tier": "related_skill",
+        "is_partial_match": true
+      },
+      {
+        "required_skill": "Deep Learning & PyTorch",
+        "learner_skill": "Machine Learning Fundamentals",
+        "similarity": 0.49,
+        "match_tier": "partial_match",
+        "is_partial_match": true
       }
     ]
   },
   "resource_ranking": {
-    "queries_evaluated": 8,
-    "mrr_at_3": 0.875,
-    "precision_at_1": 0.75
+    "queries_evaluated": 21,
+    "mrr_at_3": 0.881,
+    "precision_at_1": 0.7619
   },
   "roadmap_invariants": {
     "is_dag": true,
@@ -201,10 +305,34 @@
     "missing_stage_or_hours": 0
   },
   "xai_grounding": {
-    "scope_note": "Tests structured schema & referenced entity validation only; does not prove arbitrary free-text entailment.",
-    "adversarial_total": 4,
-    "adversarial_rejected": 4,
-    "valid_accepted": true
+    "scope_note": "Validates JSON schema, approved prerequisite/downstream references, and unapproved taxonomy skill mentions in prose.",
+    "adversarial_total": 10,
+    "adversarial_rejected": 10,
+    "hallucination_leak_rate": 0.0,
+    "schema_conformity_rate": 1.0,
+    "valid_total": 2,
+    "valid_accepted": 2,
+    "leaks": []
+  },
+  "operational_costs": {
+    "model_load_duration_ms": 12973.98,
+    "http_goal": {
+      "p50_ms": 764.07,
+      "p95_ms": 823.66
+    },
+    "http_recommend": {
+      "p50_ms": 152.88,
+      "p95_ms": 234.97
+    },
+    "http_feedback": {
+      "p50_ms": 5.97,
+      "p95_ms": 7.27
+    },
+    "http_explain_template": {
+      "p50_ms": 573.9,
+      "p95_ms": 668.59
+    },
+    "note": "Measured via in-process FastAPI TestClient (includes routing, validation, JSON serialization; excludes network RTT and live LLM calls)."
   },
   "gates": {
     "goal_accuracy_ge_0_90": true,
@@ -213,6 +341,7 @@
     "goal_out_of_scope_rejection_ge_0_50": true,
     "holdout_supported_ge_0_75": true,
     "holdout_oos_ge_0_50": true,
+    "failure_cases_pass_rate_ge_0_75": true,
     "skill_f1_ge_0_95": true,
     "resource_mrr_at_3_ge_0_85": true,
     "roadmap_zero_violations": true,
@@ -220,7 +349,7 @@
     "roadmap_prerequisite_closure_valid": true,
     "catalog_url_membership_100pct": true,
     "roadmap_stages_and_hours_present": true,
-    "xai_structured_adversarial_rejected": true
+    "xai_zero_hallucination_leaks": true
   },
   "all_gates_passed": true
 }

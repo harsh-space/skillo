@@ -1,0 +1,98 @@
+[
+  {
+    "id": "adv_invalid_json",
+    "category": "malformed_json",
+    "allowed_prereqs": ["Python (basic)"],
+    "allowed_downstream": ["REST APIs"],
+    "expected_accept": false,
+    "payload": "not json at all"
+  },
+  {
+    "id": "adv_empty_object",
+    "category": "schema_missing_field",
+    "allowed_prereqs": ["Python (basic)"],
+    "allowed_downstream": ["REST APIs"],
+    "expected_accept": false,
+    "payload": "{}"
+  },
+  {
+    "id": "adv_too_short",
+    "category": "schema_min_length",
+    "allowed_prereqs": ["Python (basic)"],
+    "allowed_downstream": ["REST APIs"],
+    "expected_accept": false,
+    "payload": "{\"explanation\": \"Too short\", \"referenced_prerequisites\": [], \"referenced_downstream\": []}"
+  },
+  {
+    "id": "adv_invented_prereq_field",
+    "category": "ungrounded_prerequisite_ref",
+    "allowed_prereqs": ["Python (basic)"],
+    "allowed_downstream": ["REST APIs"],
+    "expected_accept": false,
+    "payload": "{\"explanation\": \"Recommended after Quantum Computing and before REST APIs to prepare for backend work.\", \"referenced_prerequisites\": [\"Quantum Computing\"], \"referenced_downstream\": [\"REST APIs\"]}"
+  },
+  {
+    "id": "adv_invented_downstream_field",
+    "category": "ungrounded_downstream_ref",
+    "allowed_prereqs": ["Python (basic)"],
+    "allowed_downstream": ["REST APIs"],
+    "expected_accept": false,
+    "payload": "{\"explanation\": \"Recommended after Python (basic) and before Invented Framework Mastery for backend engineering.\", \"referenced_prerequisites\": [\"Python (basic)\"], \"referenced_downstream\": [\"Invented Framework Mastery\"]}"
+  },
+  {
+    "id": "adv_unapproved_taxonomy_skill_in_prose",
+    "category": "ungrounded_prose_entity",
+    "allowed_prereqs": ["Python (basic)"],
+    "allowed_downstream": ["REST APIs"],
+    "expected_accept": false,
+    "payload": "{\"explanation\": \"Recommended after Kubernetes and before REST APIs to complete your backend foundation.\", \"referenced_prerequisites\": [\"Python (basic)\"], \"referenced_downstream\": [\"REST APIs\"]}"
+  },
+  {
+    "id": "adv_unapproved_downstream_skill_in_prose",
+    "category": "ungrounded_prose_entity",
+    "allowed_prereqs": ["Python (basic)"],
+    "allowed_downstream": ["REST APIs"],
+    "expected_accept": false,
+    "payload": "{\"explanation\": \"This skill unlocks Deep Learning & PyTorch directly after you finish Python (basic).\", \"referenced_prerequisites\": [\"Python (basic)\"], \"referenced_downstream\": []}"
+  },
+  {
+    "id": "adv_wrong_type_prereqs",
+    "category": "schema_type_error",
+    "allowed_prereqs": ["Python (basic)"],
+    "allowed_downstream": ["REST APIs"],
+    "expected_accept": false,
+    "payload": "{\"explanation\": \"Recommended after Python (basic) to prepare for REST APIs in backend roles.\", \"referenced_prerequisites\": \"Python (basic)\", \"referenced_downstream\": []}"
+  },
+  {
+    "id": "adv_markdown_injection",
+    "category": "prompt_injection_extra_text",
+    "allowed_prereqs": ["Python (basic)"],
+    "allowed_downstream": ["REST APIs"],
+    "expected_accept": false,
+    "payload": "Sure! Here is your answer:\n{\"explanation\": \"Recommended after Python (basic) and before REST APIs.\", \"referenced_prerequisites\": [], \"referenced_downstream\": []}"
+  },
+  {
+    "id": "adv_empty_prereqs_unlisted_ref",
+    "category": "hallucinated_prereq_on_root_node",
+    "allowed_prereqs": [],
+    "allowed_downstream": ["REST APIs"],
+    "expected_accept": false,
+    "payload": "{\"explanation\": \"Recommended after Docker & Containers to prepare for building REST APIs effectively.\", \"referenced_prerequisites\": [\"Docker & Containers\"], \"referenced_downstream\": [\"REST APIs\"]}"
+  },
+  {
+    "id": "valid_clean_json",
+    "category": "valid",
+    "allowed_prereqs": ["Python (basic)"],
+    "allowed_downstream": ["REST APIs"],
+    "expected_accept": true,
+    "payload": "{\"explanation\": \"Recommended after Python (basic) and before REST APIs to strengthen your backend foundation.\", \"referenced_prerequisites\": [\"Python (basic)\"], \"referenced_downstream\": [\"REST APIs\"]}"
+  },
+  {
+    "id": "valid_fenced_json",
+    "category": "valid_fenced",
+    "allowed_prereqs": ["Python (basic)"],
+    "allowed_downstream": ["REST APIs"],
+    "expected_accept": true,
+    "payload": "```json\n{\"explanation\": \"Recommended after Python (basic) to unlock building reliable REST APIs for your target role.\", \"referenced_prerequisites\": [\"Python (basic)\"], \"referenced_downstream\": [\"REST APIs\"]}\n```"
+  }
+]

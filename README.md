@@ -1,4 +1,4 @@
-# Skillo  ![Hackathon Project](https://img.shields.io/badge/type-Hackathon%20Project-orange) 
+# Skillo ![Hackathon Project](https://img.shields.io/badge/type-Hackathon%20Project-orange)
 
 ## A stateless, privacy-first career learning assistant that maps your skills, generates ordered prerequisite roadmaps, and adapts in real time — zero accounts required
 
