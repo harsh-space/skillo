@@ -1,4 +1,4 @@
-# Skillo  ![Release](https://img.shields.io/badge/release-v3.0.1-indigo) ![Architecture](https://img.shields.io/badge/architecture-stateless%20%2B%20localStorage-emerald)
+# Skillo  ![Hackathon Project](https://img.shields.io/badge/type-Hackathon%20Project-orange) 
 
 ## A stateless, privacy-first career learning assistant that maps your skills, generates ordered prerequisite roadmaps, and adapts in real time — zero accounts required
 
