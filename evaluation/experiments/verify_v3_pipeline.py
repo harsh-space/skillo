@@ -166,21 +166,45 @@ def eval_goal_holdout():
     supported = [c for c in dataset if isinstance(c.get("expected_role_id"), str)]
     oos = [c for c in dataset if c.get("expected_role_id") is None]
 
-    sup_correct = sum(
-        1 for c in supported
-        if _semantic_embed_parse(c["query"], roles, skills).target_role_id == c["expected_role_id"]
-    )
-    oos_rejected = sum(
-        1 for c in oos
-        if _semantic_embed_parse(c["query"], roles, skills).status == "out_of_scope"
-    )
+    sup_correct = 0
+    sup_failures = []
+    for c in supported:
+        parsed = _semantic_embed_parse(c["query"], roles, skills)
+        if parsed.target_role_id == c["expected_role_id"]:
+            sup_correct += 1
+        else:
+            sup_failures.append({
+                "query": c["query"],
+                "expected": c["expected_role_id"],
+                "predicted": parsed.target_role_id,
+                "status": parsed.status,
+                "confidence": parsed.confidence,
+            })
+
+    oos_rejected = 0
+    oos_failures = []
+    for c in oos:
+        parsed = _semantic_embed_parse(c["query"], roles, skills)
+        if parsed.status == "out_of_scope":
+            oos_rejected += 1
+        else:
+            oos_failures.append({
+                "query": c["query"],
+                "predicted": parsed.target_role_id,
+                "status": parsed.status,
+                "confidence": parsed.confidence,
+            })
+
     return {
-        "note": "Independent held-out split NOT used for threshold tuning.",
+        "note": "Independent held-out split NOT used for threshold tuning (small sample).",
         "supported_correct": sup_correct,
         "supported_total": len(supported),
         "supported_accuracy": round(sup_correct / max(len(supported), 1), 4),
         "out_of_scope_rejected": oos_rejected,
         "out_of_scope_total": len(oos),
+        "out_of_scope_rejection_rate": round(oos_rejected / max(len(oos), 1), 4),
+        "supported_failures": sup_failures,
+        "out_of_scope_failures": oos_failures,
     }
 
 
@@ -389,6 +413,8 @@ def main():
         "goal_macro_f1_ge_0_90": gc["macro_f1"] >= 0.90,
         "goal_ambiguous_detection_ge_0_50": gc["ambiguous_detection_rate"] >= 0.50,
         "goal_out_of_scope_rejection_ge_0_50": gc["out_of_scope_rejection_rate"] >= 0.50,
+        "holdout_supported_ge_0_75": (gh is None) or (gh["supported_accuracy"] >= 0.75),
+        "holdout_oos_ge_0_50": (gh is None) or (gh["out_of_scope_rejection_rate"] >= 0.50),
         "skill_f1_ge_0_95": sg["f1"] >= 0.95,
         "resource_mrr_at_3_ge_0_85": rr["mrr_at_3"] >= 0.85,
         "roadmap_zero_violations": rm["total_violations"] == 0,
@@ -400,7 +426,7 @@ def main():
     }
 
     report = {
-        "version": "v3.0.0",
+        "version": "v3.0.1",
         "provenance": {
             "git_sha": _git_sha(),
             "embedding_backend": backend_name,
@@ -417,6 +443,7 @@ def main():
             },
             "dataset_hashes": {
                 "goal_benchmark": _sha256_file(DATASETS_DIR / "goal_classification_benchmark.json"),
+                "goal_holdout_benchmark": _sha256_file(DATASETS_DIR / "goal_holdout_benchmark.json"),
                 "skill_gap_benchmark": _sha256_file(DATASETS_DIR / "skill_gap_benchmark.json"),
                 "resource_ranking_benchmark": _sha256_file(DATASETS_DIR / "resource_ranking_benchmark.json"),
             },

@@ -4,6 +4,16 @@ All notable changes to this project are documented here, organized by release.
 
 ---
 
+## [v3.0.1] — Review Hardening & Independent Holdout
+
+### Changed
+- **Taxonomy Alias/Keyword Separation (`backend/app/data/seed_roles.json`, `goal_parser.py`)**: Separated true role synonyms (`aliases`, high weight) from technology evidence terms (`keywords`, lower weight) so generic tech terms (`sql`, `docker`, `cloud`) do not distort fallback classification.
+- **Explicit Browser Save Status (`frontend/app/page.tsx`, `frontend/lib/localStorage.ts`)**: Switched `page.tsx` to `saveRoadmapResult()`, displaying a visible warning banner if storage is read-only (newer schema) or unavailable.
+- **Holdout Evaluation & Provenance (`evaluation/experiments/verify_v3_pipeline.py`)**: Added `goal_holdout_benchmark.json` SHA-256 hash to provenance, per-case failure logging, and explicit holdout gates (`14/14` total gates).
+- **Previous Hardening Included**: Cached TF-IDF role vectors, canonical `skill_name` validation in `feedback.py`, `REQUEST_CANCELLED` vs `BACKEND_TIMEOUT` error separation, and `/goal` vs `/recommend` contract tests.
+
+---
+
 ## [v3.0.0] — Stateless Architecture, Browser-Local Storage & Compliance Release
 
 > Simplifies Skillo to a **stateless, privacy-first AI engine** with zero accounts and zero Firebase, while closing the evaluation, ranking, roadmap-pacing, and explainability gaps identified in the Phase 2 compliance review.

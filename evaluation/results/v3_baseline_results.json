@@ -1,13 +1,13 @@
 {
-  "version": "v3.0.0",
+  "version": "v3.0.1",
   "provenance": {
-    "git_sha": "3ec1790",
+    "git_sha": "b5701d7",
     "embedding_backend": "sentence-transformers:all-MiniLM-L6-v2",
     "dense_embeddings_active": true,
     "fallback_active": false,
     "python_version": "3.13.15",
     "platform": "Windows-11-10.0.26300-SP0",
-    "timestamp": "2026-12-27T18:17:25Z",
+    "timestamp": "2026-12-27T18:25:59Z",
     "thresholds": {
       "dense_confidence": 0.21,
       "dense_ambiguity_margin": 0.06,
@@ -16,6 +16,7 @@
     },
     "dataset_hashes": {
       "goal_benchmark": "b8ab523a3e157d1d",
+      "goal_holdout_benchmark": "05dbebe0032969f8",
       "skill_gap_benchmark": "cb332f8f2d171979",
       "resource_ranking_benchmark": "c65839b625d15637"
     }
@@ -28,8 +29,8 @@
     "macro_precision": 0.9345,
     "macro_recall": 0.925,
     "macro_f1": 0.921,
-    "p50_latency_ms": 13.3,
-    "p95_latency_ms": 17.63,
+    "p50_latency_ms": 11.58,
+    "p95_latency_ms": 21.96,
     "ambiguous_total": 4,
     "ambiguous_detected": 3,
     "ambiguous_detection_rate": 0.75,
@@ -77,12 +78,23 @@
     ]
   },
   "goal_holdout": {
-    "note": "Independent held-out split NOT used for threshold tuning.",
+    "note": "Independent held-out split NOT used for threshold tuning (small sample).",
     "supported_correct": 7,
     "supported_total": 8,
     "supported_accuracy": 0.875,
     "out_of_scope_rejected": 2,
-    "out_of_scope_total": 2
+    "out_of_scope_total": 2,
+    "out_of_scope_rejection_rate": 1.0,
+    "supported_failures": [
+      {
+        "query": "I want to ship production LLM retrieval systems using vector databases",
+        "expected": "role_ai_engineer",
+        "predicted": "role_backend_developer",
+        "status": "ambiguous",
+        "confidence": 0.2822
+      }
+    ],
+    "out_of_scope_failures": []
   },
   "skill_gap_analysis": {
     "tp": 10,
@@ -92,7 +104,7 @@
     "precision": 1.0,
     "recall": 1.0,
     "f1": 1.0,
-    "p50_latency_ms": 13.74,
+    "p50_latency_ms": 13.51,
     "partial_flagged": 8,
     "partial_total": 10,
     "partial_recall": 0.8,
@@ -193,6 +205,8 @@
     "goal_macro_f1_ge_0_90": true,
     "goal_ambiguous_detection_ge_0_50": true,
     "goal_out_of_scope_rejection_ge_0_50": true,
+    "holdout_supported_ge_0_75": true,
+    "holdout_oos_ge_0_50": true,
     "skill_f1_ge_0_95": true,
     "resource_mrr_at_3_ge_0_85": true,
     "roadmap_zero_violations": true,

@@ -292,9 +292,14 @@ def _semantic_embed_parse(goal_text: str, roles: List[Dict[str, Any]], skills: L
     model = get_embedding_model()
     skill_map = {s["skill_id"]: s["name"] for s in skills}
 
-    # Load role aliases directly from curated taxonomy (`seed_roles.json`)
+    # Load true role synonyms (`aliases`, high weight) separately from
+    # technology evidence terms (`keywords`, lower weight) from `seed_roles.json`.
     alias_map: Dict[str, List[str]] = {
         r.get("role_id", ""): [str(a).lower() for a in r.get("aliases", [])]
+        for r in roles
+    }
+    keyword_map: Dict[str, List[str]] = {
+        r.get("role_id", ""): [str(k).lower() for k in r.get("keywords", [])]
         for r in roles
     }
 
@@ -345,6 +350,18 @@ def _semantic_embed_parse(goal_text: str, roles: List[Dict[str, Any]], skills: L
                     else:
                         if alias in goal_words:
                             sim += 0.35
+                            matched_role_specific = True
+
+                # Lower weight for technology evidence terms so a single broad tool
+                # (e.g. 'sql' or 'docker') cannot dominate a role synonym.
+                for kw in keyword_map.get(r_id, []):
+                    if " " in kw or "-" in kw or "/" in kw:
+                        if kw in goal_lower:
+                            sim += 0.16
+                            matched_role_specific = True
+                    else:
+                        if kw in goal_words:
+                            sim += 0.16
                             matched_role_specific = True
 
                 sim = max(0.0, min(sim, 1.0))
@@ -429,6 +446,13 @@ def _semantic_embed_parse(goal_text: str, roles: List[Dict[str, Any]], skills: L
             else:
                 if alias in goal_words:
                     score += 4
+        for kw in keyword_map.get(r_id, []):
+            if " " in kw or "-" in kw or "/" in kw:
+                if kw in goal_lower:
+                    score += 2
+            else:
+                if kw in goal_words:
+                    score += 2
         scored_tokens.append((score, r))
 
     scored_tokens.sort(key=lambda item: item[0], reverse=True)

@@ -8,16 +8,17 @@ import HistoryDrawer from '../components/HistoryDrawer';
 import {
   SavedRoadmapEntry,
   getActiveRoadmap,
-  saveRoadmap,
+  saveRoadmapResult,
   updateSavedRoadmapSteps,
 } from '../lib/localStorage';
 import { RoadmapData, RoadmapStep } from '../lib/api';
-import { History, HardDrive } from 'lucide-react';
+import { History, HardDrive, AlertTriangle } from 'lucide-react';
 
 export default function Home() {
   const [currentStep, setCurrentStep] = useState<'onboarding' | 'dashboard'>('onboarding');
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [activeEntry, setActiveEntry] = useState<SavedRoadmapEntry | null>(null);
+  const [storageWarning, setStorageWarning] = useState<string | null>(null);
 
   // Restore last active roadmap from browser localStorage on mount
   useEffect(() => {
@@ -33,8 +34,17 @@ export default function Home() {
     goalText: string,
     currentSkills: string[]
   ) => {
-    const entry = saveRoadmap(data, goalText, currentSkills);
-    setActiveEntry(entry);
+    const result = saveRoadmapResult(data, goalText, currentSkills);
+    setActiveEntry(result.entry);
+    if (!result.saved) {
+      setStorageWarning(
+        result.reason === 'unsupported_schema_version'
+          ? 'This roadmap could not be saved because existing browser data uses a newer schema version.'
+          : 'This roadmap is shown for this session, but browser storage is full or unavailable.'
+      );
+    } else {
+      setStorageWarning(null);
+    }
     setCurrentStep('dashboard');
   };
 
@@ -107,6 +117,14 @@ export default function Home() {
 
       {/* Main Content Area */}
       <div className="relative z-10 w-full">
+        {storageWarning && (
+          <div className="max-w-4xl mx-auto px-4 pt-3">
+            <div className="flex items-center gap-2 text-xs text-amber-300 bg-amber-950/60 border border-amber-500/30 rounded-xl px-3.5 py-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" />
+              <span>{storageWarning}</span>
+            </div>
+          </div>
+        )}
         <div className="w-full overflow-hidden">
           <div
             className={`flex items-start w-[200%] transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${

@@ -1,4 +1,4 @@
-# Skillo  ![Release](https://img.shields.io/badge/release-v3.0.0-indigo) ![Architecture](https://img.shields.io/badge/architecture-stateless%20%2B%20localStorage-emerald)
+# Skillo  ![Release](https://img.shields.io/badge/release-v3.0.1-indigo) ![Architecture](https://img.shields.io/badge/architecture-stateless%20%2B%20localStorage-emerald)
 
 ## A stateless, privacy-first career learning assistant that maps your skills, generates ordered prerequisite roadmaps, and adapts in real time — zero accounts required
 
@@ -161,8 +161,9 @@ Recorded in [`evaluation/results/v3_baseline_results.json`](evaluation/results/v
 | :--- | ---: | ---: | ---: | ---: | :---: |
 | Goal Accuracy (supported, 30 queries) | 76.7% (23/30) | 93.3% (28/30) | **90.0% (27/30)** | ≥ 90.0% | PASS |
 | Goal Macro F1 | 0.774 | 0.924 | **0.921** | ≥ 0.900 | PASS |
-| Ambiguous Goal Detection (4 queries) | — | Not measured | **3/4 detected** | Measured | PASS |
-| Out-of-Scope Rejection (6 queries) | — | Not measured | **4/6 rejected** | Measured | PASS |
+| Ambiguous Goal Detection (4 queries) | — | Not measured | **3/4 detected** | ≥ 50% | PASS |
+| Out-of-Scope Rejection (6 queries) | — | Not measured | **4/6 rejected** | ≥ 50% | PASS |
+| Held-Out Goal Split (8 sup / 2 OOS, small sample) | — | — | **7/8 (87.5%) / 2/2** | ≥ 75% / ≥ 50% | PASS |
 | Skill Gap Binary Precision / Recall / F1 | 1.000 / 0.900 / 0.947 | 1.000 / 1.000 / 1.000 | **1.000 / 1.000 / 1.000** | ≥ 0.950 | PASS |
 | Partial-Match Detection (10 pairs) | — | 5/10 (50%) | **8/10 (80%)** | Measured | PASS |
 | Resource Ranking MRR@3 / P@1 (8 queries) | — | Not measured | **0.875 / 0.750** | MRR@3 ≥ 0.85 | PASS |
